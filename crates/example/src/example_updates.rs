@@ -48,7 +48,6 @@ impl Updating {
         let (asked, receiver) = mpsc::unbounded_channel();
         let (releases, programs) = (Releases::slowly(pace).await, Programs::new(folder));
         let updating = Self { pace, releases, programs, clock, asked };
-        updating.publish(WORKS);
         (Arc::new(updating), receiver)
     }
 
@@ -118,8 +117,9 @@ impl huxflux_runner::Updates for MachineUpdates {
 }
 
 /// Only the user decides here, or the first update would be over before anybody looks.
-pub(crate) async fn prepare(example: &Example) {
+pub(crate) async fn prepare(example: &Example, updating: &Updating) {
     example.client.post("/v1/updates", &json!({ "automatic": "look" })).await;
+    updating.publish(WORKS);
     example.client.post("/v1/updates/look", &json!({})).await;
 }
 

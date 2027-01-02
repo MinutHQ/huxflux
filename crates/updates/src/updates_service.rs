@@ -8,7 +8,7 @@ use huxflux_kernel::{MachineId, Result, Service};
 use huxflux_machines::{Live, machines};
 use huxflux_protocol::{MachineUpdate, UPDATE_MACHINE, UpdateMachine, UpdateStep};
 use huxflux_releases::{Order, Version, target};
-use huxflux_store::Store;
+use huxflux_store::{Store, Tx};
 use jiff::Timestamp;
 use tokio::{
     sync::broadcast::error::RecvError,
@@ -17,7 +17,7 @@ use tokio::{
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    updates_going::{Now, Updates},
+    updates_going::{Updates, changed},
     updates_model::{Automatic, Choices, Found, FoundRelease, Wanted, When},
     updates_store,
 };
@@ -94,14 +94,13 @@ impl UpdatesService {
             tracing::info!("there is no news about updates: {error}");
             self.later();
         }
-        let before = self.updates.now().clone();
         let programs = &self.updates.0.ways.programs;
         let (ended, is_tried) = (programs.outcome().await, programs.attempt().await.is_some());
         self.updates.now().ended = ended.map(|ended| ended.at);
         let hub = self.change_hub().await;
-        self.tell(&before).await?;
+        self.updates.tell(&self.store).await?;
         let machines = self.change_machines().await?;
-        self.tell(&before).await?;
+        self.updates.tell(&self.store).await?;
         let wait = if is_tried { WAIT } else { REST };
         Ok(hub?.min(machines).min(wait))
     }
@@ -151,30 +150,37 @@ impl UpdatesService {
 
     /// Changes this hub, if there is something newer and the user wants it, or has left it to the hub.
     async fn change_hub(&mut self) -> Result<Duration> {
-        let Some((next, when)) = self.next().await? else {
+        let Some((next, _)) = self.next().await? else {
             self.updates.now().step = None;
             return Ok(REST);
         };
-        if let Err(error) = self.download(&next).await {
+        let downloaded = tokio::select! {
+            downloaded = self.download(&next) => downloaded,
+            stopped = self.taken_back(&next) => stopped,
+        };
+        if let Err(error) = downloaded {
             tracing::warn!("version {} can't be installed: {error}", next.version);
             self.later();
             self.updates.failed(&error);
             // Otherwise it would try that again and again.
-            self.store.write(|tx| updates_store::forget_wanted(tx.connection())).await?;
+            self.forget_wanted().await?;
             return Ok(REST);
         }
+        // Meanwhile the user may have taken it back, or wanted it at another time.
+        let still = self.next().await?.filter(|(still, _)| *still == next);
+        let Some((next, when)) = still else {
+            self.updates.now().step = None;
+            // Also if it was so short that nobody was told of a download: clients that asked have seen it.
+            self.store.write(changed).await?;
+            return Ok(Duration::ZERO);
+        };
         let agents = self.store.read(agents_at_work).await?;
         if when == When::Idle && agents > 0 {
             self.updates.now().step = Some(UpdateStep::Waiting { agents, programs: 0 });
             return Ok(WAIT);
         }
-        // Taken back while it was downloaded.
-        if self.next().await?.is_none_or(|(still, _)| still != next) {
-            self.updates.now().step = None;
-            return Ok(Duration::ZERO);
-        }
         self.updates.now().step = Some(UpdateStep::Starting);
-        self.tell(&Now::default()).await?;
+        self.updates.tell(&self.store).await?;
         sleep(TO_HEAR).await;
         (self.updates.0.ways.order)(Order::Switch(next.version));
         Ok(REST)
@@ -187,9 +193,16 @@ impl UpdatesService {
         let Saved { choices, found, wanted, .. } = self.saved().await?;
         let found = found.filter(|found| found.channel == choices.channel(self.updates.version()));
         let newest = found.and_then(|found| found.release);
-        let Some(newest) = newest.filter(|newest| newest.version > *self.updates.version()) else {
-            return Ok(None);
+        let newest = newest.filter(|newest| newest.version > *self.updates.version());
+        // The user saw another version when they asked. One that the hub has still matters to its machines.
+        let is_over = |wanted: &Wanted| {
+            wanted.version > *self.updates.version()
+                && newest.as_ref().is_none_or(|newest| newest.version != wanted.version)
         };
+        if wanted.as_ref().is_some_and(is_over) {
+            self.forget_wanted().await?;
+        }
+        let Some(newest) = newest else { return Ok(None) };
         let last = self.updates.0.ways.programs.outcome().await;
         let failed = last.filter(|last| last.problem.is_some() && last.attempt.to == newest.version);
         let failed_at = failed.map(|last| last.at.as_millisecond());
@@ -197,7 +210,7 @@ impl UpdatesService {
             if failed_at.is_none_or(|failed| failed < wanted.at_ms) {
                 return Ok(Some((newest, wanted.when)));
             }
-            self.store.write(|tx| updates_store::forget_wanted(tx.connection())).await?;
+            self.forget_wanted().await?;
         }
         let now_ms = self.store.clock.now().as_millisecond();
         let by_itself = choices.automatic(self.updates.version()) == Automatic::Install
@@ -217,14 +230,12 @@ impl UpdatesService {
             self.updates.now().step = Some(UpdateStep::Downloading { done, size });
         };
         let telling = async {
-            let (mut second, mut told) = (interval(Duration::from_secs(1)), self.updates.now().clone());
+            let mut second = interval(Duration::from_secs(1));
             loop {
                 second.tick().await;
-                let now = self.updates.now().clone();
-                if let Err(error) = self.tell(&told).await {
+                if let Err(error) = self.updates.tell(&self.store).await {
                     tracing::debug!("how far the update is can't be told: {error}");
                 }
-                told = now;
             }
         };
         tokio::select! {
@@ -233,8 +244,23 @@ impl UpdatesService {
         }
     }
 
-    async fn tell(&self, before: &Now) -> Result<()> {
-        self.updates.tell(&self.store, before).await
+    /// Returns when nobody wants this download any more. What has come completely is soon ready, so that goes on.
+    async fn taken_back(&self, next: &FoundRelease) -> Result<()> {
+        loop {
+            self.updates.0.wake.notified().await;
+            let step = self.updates.now().step.clone();
+            let is_coming = matches!(step, Some(UpdateStep::Downloading { done, size }) if done < size);
+            if is_coming && self.next().await?.is_none_or(|(still, _)| still != *next) {
+                return Ok(());
+            }
+        }
+    }
+
+    async fn forget_wanted(&self) -> Result<()> {
+        let forget = |tx: &mut Tx<'_>| {
+            if updates_store::forget_wanted(tx.connection())? { changed(tx) } else { Ok(()) }
+        };
+        self.store.write(forget).await
     }
 
     /// Those that have an older version than this hub.
@@ -249,7 +275,7 @@ impl UpdatesService {
         let question = UpdateMachine {
             version: own.to_string(),
             release: release.filter(|release| release.version == own).map(|release| release.signed),
-            spare_programs: wanted.is_none_or(|wanted| wanted.version != own),
+            spare_programs: !wanted.is_some_and(|wanted| wanted.version == own && wanted.when == When::Now),
         };
         let asked = older.map(|machine| self.ask(machine.id, &question));
         let machines = join_all(asked).await;

@@ -33,7 +33,8 @@ Steps 2 and 3 are in `crates/cli/src/cli_switch.rs`, and the part of a machine i
 
 - **Only the user installs or changes the settings.** Agents and bots never can.
 - **Stable versions come by themselves, others only when the user says so.** By itself, the hub waits until no agent works, but at most a day after the release.
-- **Programs that agents or the user left running are spared,** unless the user asked for the update. Then those of agents with limits end when their machine follows. Others go on.
+- **Programs that agents or the user left running are spared,** unless the user asked for the update at once. Then those of agents with limits end when their machine follows. Others go on.
+- **The user gets only what they saw.** If a newer version is found before the hub changed, what they asked for ends. Taking it back also stops a download.
 - **A version that failed isn't tried again by itself.**
 - **The copy is only used if the new version changed the tables.** Otherwise what was saved during the 10 seconds is kept.
 - **A machine gets the hub's version, never a newer one,** and checks the signature itself.

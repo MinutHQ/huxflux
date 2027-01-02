@@ -38,6 +38,7 @@ async fn one_update_works_and_the_next_goes_back() {
     let client = program.client();
     let state = until(&program, |state| state["available"]["version"] == "1.1.0").await;
     assert_eq!((&state["version"], &state["cannot"]), (&json!("1.0.0"), &json!(null)));
+    assert_eq!(state["step"], json!(null), "nothing starts before somebody asks");
     install(&client, "1.1.0").await;
     until(&program, |state| state["step"]["kind"] == "downloading" && state["step"]["done"] != 0).await;
     until(&program, |state| state["version"] == "1.1.0").await;

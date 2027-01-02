@@ -79,8 +79,8 @@ pub(crate) async fn play(folder: &Folder, options: Play) -> anyhow::Result<()> {
         std::fs::remove_dir(pace(&example.folder))?;
         clock.follow_real_time();
     }
-    if updating.is_some() {
-        example_updates::prepare(&example).await;
+    if let Some(updating) = &updating {
+        example_updates::prepare(&example, updating).await;
     }
     let away = if away { Some(example_away::phone(&example).await?) } else { None };
     println!("The example hub is ready. Copy these lines into another terminal:\n");

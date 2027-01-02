@@ -27,6 +27,9 @@ async fn machines_follow_the_hub_and_get_what_was_signed() {
     };
     assert_eq!((of(&world, older).await.step, of(&world, same).await.step), (step, None));
 
+    world.install("1.0.0", When::Idle).await.unwrap();
+    let question = asked(&mut world, &mut runner, waits.clone()).await;
+    assert!(question.spare_programs, "whoever waits for agents doesn't want to lose programs");
     world.install("1.0.0", When::Now).await.unwrap();
     assert!(!asked(&mut world, &mut runner, waits).await.spare_programs, "the user doesn't want to wait");
 }

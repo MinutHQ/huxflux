@@ -23,7 +23,7 @@ pub(crate) struct World {
     pub(crate) releases: Releases,
     pub(crate) programs: Programs,
     pub(crate) updates: Updates,
-    service: UpdatesService,
+    pub(crate) service: UpdatesService,
     orders: Arc<Mutex<Vec<Order>>>,
     _home: TempDir,
 }
@@ -34,14 +34,19 @@ impl World {
     }
 
     pub(crate) async fn with(cannot: Option<&str>) -> Self {
-        Self::made(cannot, true).await
+        Self::made(cannot, true, Duration::ZERO).await
     }
 
     pub(crate) async fn without_a_source() -> Self {
-        Self::made(None, false).await
+        Self::made(None, false, Duration::ZERO).await
     }
 
-    async fn made(cannot: Option<&str>, has_source: bool) -> Self {
+    /// Each download takes some seconds.
+    pub(crate) async fn with_a_slow_network() -> Self {
+        Self::made(None, true, Duration::from_secs(20)).await
+    }
+
+    async fn made(cannot: Option<&str>, has_source: bool, download: Duration) -> Self {
         let migrations = [
             huxflux_policy::MIGRATIONS,
             huxflux_profiles::MIGRATIONS,
@@ -56,7 +61,7 @@ impl World {
         ];
         let clock = Clock::stopped_at(RELEASED.parse().unwrap());
         let hub = hub_with_clock(&migrations, |files| AgentsListener::new(files.clone()), clock.clone());
-        let (releases, home) = (Releases::start().await, tempfile::tempdir().unwrap());
+        let (releases, home) = (Releases::slowly(download).await, tempfile::tempdir().unwrap());
         let source = Source::new(releases.place.clone(), vec![Key::new(&releases.key()).unwrap()]).unwrap();
         let (programs, orders) = (Programs::new(home.path()), Arc::new(Mutex::new(Vec::new())));
         let given = Arc::clone(&orders);

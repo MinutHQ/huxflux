@@ -93,6 +93,30 @@ async fn what_fails_is_said_and_not_tried_again_and_again() {
     assert!(state.problem.unwrap().contains("doesn't run on this computer"));
     assert_eq!((state.wanted, state.step), (None, None));
     assert_eq!(world.orders(), [""; 0]);
+
+    world.install("1.1.0", When::Now).await.unwrap();
+    let before = world.told().await;
+    world.pass().await;
+    assert_eq!(world.state().await.wanted, None);
+    assert!(world.told().await > before, "clients hear that it failed again");
+}
+
+/// The user saw another version when they asked.
+#[tokio::test]
+async fn a_wish_ends_when_a_newer_version_is_found() {
+    let mut world = World::new().await;
+    world.change(None, Some(Automatic::Look)).await;
+    world.publish("stable", "1.1.0");
+    world.pass().await;
+    let _agent = busy_agent(&world).await;
+    world.install("1.1.0", When::Idle).await.unwrap();
+    world.pass().await;
+    world.publish("stable", "1.2.0");
+    world.clock.advance(6 * HOUR);
+    world.pass().await;
+    let state = world.state().await;
+    assert_eq!((state.wanted, state.step), (None, None));
+    assert_eq!(state.available.unwrap().version, "1.2.0");
 }
 
 #[tokio::test]

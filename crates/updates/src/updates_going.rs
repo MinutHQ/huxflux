@@ -41,6 +41,8 @@ pub struct Updates(pub(crate) Arc<Going>);
 pub(crate) struct Going {
     pub(crate) ways: Ways,
     now: Mutex<Now>,
+    /// What clients heard of last.
+    told: Mutex<Now>,
     /// Only one looks at a time.
     looking: tokio::sync::Mutex<()>,
     pub(crate) wake: Notify,
@@ -63,8 +65,9 @@ impl fmt::Debug for Updates {
 
 impl Updates {
     pub fn new(ways: Ways) -> Self {
-        let (now, looking, wake) = (Mutex::default(), tokio::sync::Mutex::default(), Notify::new());
-        Self(Arc::new(Going { ways, now, looking, wake }))
+        let (now, told) = (Mutex::default(), Mutex::default());
+        let (looking, wake) = (tokio::sync::Mutex::default(), Notify::new());
+        Self(Arc::new(Going { ways, now, told, looking, wake }))
     }
 
     pub(crate) fn version(&self) -> &Version {
@@ -92,10 +95,9 @@ impl Updates {
         let _one = self.0.looking.lock().await;
         let channel = store.read(choices).await?.channel(self.version());
         let newest = source.newest(channel).await;
-        let before = self.now().clone();
         self.now().problem = newest.as_ref().err().map(|error| error.message().to_owned());
         if newest.is_err() {
-            self.tell(store, &before).await?;
+            self.tell(store).await?;
         }
         let release = newest?.map(|(release, signed)| FoundRelease {
             version: release.version,
@@ -111,11 +113,21 @@ impl Updates {
     }
 
     /// Tells clients if something is different now.
-    pub(crate) async fn tell(&self, store: &Store, before: &Now) -> Result<()> {
-        if *self.now() == *before { Ok(()) } else { store.write(changed).await }
+    pub(crate) async fn tell(&self, store: &Store) -> Result<()> {
+        let now = self.now().clone();
+        if *self.told() == now {
+            return Ok(());
+        }
+        store.write(changed).await?;
+        *self.told() = now;
+        Ok(())
+    }
+
+    fn told(&self) -> MutexGuard<'_, Now> {
+        self.0.told.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
-fn changed(tx: &mut Tx<'_>) -> Result<()> {
+pub(crate) fn changed(tx: &mut Tx<'_>) -> Result<()> {
     tx.publish(NewEvent::new(TOPIC, None, &UpdateEvent::Changed {})?)
 }

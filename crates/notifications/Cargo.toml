@@ -30,7 +30,6 @@ huxflux-profiles.workspace = true
 huxflux-store.workspace = true
 huxflux-tasks.workspace = true
 huxflux-web.workspace = true
-huxflux-workspaces.workspace = true
 jiff.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
@@ -53,4 +52,5 @@ huxflux-pulls.workspace = true
 huxflux-remote.workspace = true
 huxflux-sandboxes.workspace = true
 huxflux-testkit.workspace = true
-tokio.workspace = true
+huxflux-workspaces.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

@@ -22,7 +22,7 @@ use huxflux_files::{Files, Limits};
 use huxflux_importer::{ChatsService, Copies, ImporterService, Ports};
 use huxflux_kernel::{Service, Supervisor};
 use huxflux_machines::{Live, Timing, disconnect_all};
-use huxflux_notifications::{Away, NotificationsService, Ways};
+use huxflux_notifications::{Away, Lookers, NotificationsService, Ways};
 use huxflux_placement::PlacementService;
 use huxflux_plugins::{NoLimits, Plugins, PluginsService};
 use huxflux_previews::{OnMachines, Previews, PreviewsService};
@@ -132,6 +132,7 @@ impl Hub {
             editing: Editing::new(store.clone(), files.clone()),
             here: hub_crashes::here(&settings.home),
             copies: Copies { folder: settings.home.join("import"), ports: Ports::default() },
+            lookers: Lookers::default(),
             updates: no_updates(&settings.home),
             tells_doing: watch::channel(true).1,
         };
@@ -230,6 +231,11 @@ impl Hub {
         self
     }
 
+    fn importer(&self) -> ImporterService {
+        let (hosts, copies) = (self.parts.hosts.clone(), self.parts.copies.clone());
+        ImporterService { store: self.store.clone(), hosts, copies }
+    }
+
     pub async fn run(mut self, stop: impl Future<Output = ()>) -> anyhow::Result<()> {
         let ((ways, more_ways), (hosts, more_hosts)) = (watch::channel(vec![]), watch::channel(vec![]));
         self.parts.ways = self.parts.ways.with_added(more_ways);
@@ -238,6 +244,7 @@ impl Hub {
         let (sandboxes, more_kinds) = watch::channel(vec![]);
         self.parts.kinds = self.parts.kinds.with_added(more_kinds);
         let (store, remote) = (self.store.clone(), self.parts.remote.clone());
+        let importer = self.importer();
         let (live, max_bytes) = (self.parts.live.clone(), self.files.largest());
         let rescue = Rescue { store: store.clone(), live, max_bytes };
         let (mark, around) = (remote.mark(), Around { store, remote, rescue, address: self.reached_at });
@@ -262,14 +269,13 @@ impl Hub {
         let previews = PreviewsService { store: self.store.clone(), previews: self.parts.previews.clone() };
         let (usage, store) = (UsageService { store: self.store.clone() }, self.store.clone());
         let doing = DoingService { store, is_on: self.parts.tells_doing };
-        let importer = ImporterService {
-            store: self.store.clone(),
-            hosts: self.parts.hosts.clone(),
-            copies: self.parts.copies,
-        };
         let chats = ChatsService { store: self.store.clone(), live: self.parts.live.clone() };
         let pulls = PullsService { store: self.store.clone(), hosts: self.parts.hosts };
-        let notifications = NotificationsService { store: self.store.clone(), ways: self.parts.ways };
+        let notifications = NotificationsService {
+            store: self.store.clone(),
+            ways: self.parts.ways,
+            lookers: self.parts.lookers,
+        };
         let placement = PlacementService { store: self.store.clone(), deciders: self.parts.deciders };
         let sandboxes =
             SandboxesService { store: self.store.clone(), kinds: self.parts.kinds, around: Arc::new(around) };

@@ -30,7 +30,6 @@ Repositories, and the folders agents work in, as the hub sees them. The runner d
 | `Viewers` | Which workspaces apps show. Machines watch files only for those. |
 | `react` | Handles what a runner says. A feature further right calls it and learns whether the state changed. |
 | `repositories`, `repository`, `repository_in`, `repository_like`, `is_address`, `folder_is_used`, `workspace` | Reads |
-| `shown_workspaces` | Those that an app shows now |
 | `delete_saved_work`, `forget_old_work` | Deletes saved work, for the user or because its time is over |
 | `work_in` | Every line the work was on, everything that was published from it, and the saved files of unfinished work |
 | `workspaces_on` | Those with a folder on a machine |

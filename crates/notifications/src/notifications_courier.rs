@@ -8,6 +8,7 @@ use tokio::time::{sleep, timeout};
 use tokio_util::sync::CancellationToken;
 
 use crate::{
+    notifications_looking::Lookers,
     notifications_plan::{Job, claim, compare, is_outdated, settle},
     notifications_queries::current,
     notifications_store,
@@ -22,6 +23,7 @@ const AFTER_ERROR_MS: i64 = 60_000;
 pub struct Courier {
     store: Store,
     ways: Ways,
+    lookers: Lookers,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,22 +35,24 @@ pub enum Step {
 
 impl Courier {
     /// What an earlier hub was sending when it ended is not sent again.
-    pub async fn start(store: Store, ways: Ways) -> Result<Self> {
+    pub async fn start(store: Store, ways: Ways, lookers: Lookers) -> Result<Self> {
         store.write(|tx| notifications_store::assume_sent(tx.connection())).await?;
-        Ok(Self { store, ways })
+        Ok(Self { store, ways, lookers })
     }
 
     pub async fn step(&self) -> Result<Step> {
         let now_ms = self.store.clock.now().as_millisecond();
+        let looked_at = self.lookers.now();
+        let seen = looked_at.clone();
         let look = self.store.read(move |connection| {
-            let is_outdated = is_outdated(connection, &current(connection, now_ms)?, now_ms)?;
+            let is_outdated = is_outdated(connection, &current(connection, &seen, now_ms)?, now_ms)?;
             Ok((is_outdated, notifications_store::next_due(connection)?))
         });
         if let (false, next) = look.await? {
             return Ok(Step::WaitUntil(next));
         }
         let claimed = self.store.write(move |tx| {
-            let current = current(tx.connection(), now_ms)?;
+            let current = current(tx.connection(), &looked_at, now_ms)?;
             compare(tx, &current)?;
             claim(tx, &current)
         });
@@ -83,6 +87,7 @@ impl Courier {
 pub struct NotificationsService {
     pub store: Store,
     pub ways: Ways,
+    pub lookers: Lookers,
 }
 
 #[async_trait::async_trait]
@@ -93,7 +98,7 @@ impl Service for NotificationsService {
 
     async fn run(self: Box<Self>, stop: CancellationToken) -> anyhow::Result<()> {
         let mut changes = Changes::follow(&self.store);
-        let courier = Courier::start(self.store, self.ways).await;
+        let courier = Courier::start(self.store, self.ways, self.lookers).await;
         let courier = courier.map_err(|error| anyhow::anyhow!("{error}"))?;
         while !stop.is_cancelled() {
             let until_ms = match courier.step().await {
@@ -107,6 +112,7 @@ impl Service for NotificationsService {
             tokio::select! {
                 () = stop.cancelled() => {}
                 () = courier.wait(until_ms) => {}
+                () = courier.lookers.began() => {}
                 next = changes.next() => if next.is_none() {
                     stop.cancelled().await;
                 },

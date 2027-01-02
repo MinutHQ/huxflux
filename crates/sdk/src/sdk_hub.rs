@@ -168,10 +168,15 @@ impl Hub {
         Following { followed, hub: self.clone(), turn: Turn::default(), _loading: loading }
     }
 
-    /// Workspaces whose changed files the app shows now. The hub then keeps them up to date, and sends no
-    /// notifications about them.
+    /// Workspaces whose changed files the app shows now. The hub then keeps them up to date.
     pub fn show(&self, workspaces: Vec<String>) {
         self.core.connection.show(BTreeSet::from_iter(workspaces));
+    }
+
+    /// Agents whose chats the user has in front of them now. No device is notified about them, also not later. Call it
+    /// with nothing when the window is in the background, or when nobody has used the device for some minutes.
+    pub fn looking_at(&self, agents: Vec<String>) {
+        self.core.connection.looking_at(BTreeSet::from_iter(agents));
     }
 
     /// Sends something that changes data. It is carried out once, whatever happens to the connection or the app.

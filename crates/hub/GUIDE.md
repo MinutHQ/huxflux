@@ -68,6 +68,8 @@ grep -m1 '"question.asked"' < <(ask -N "$HUB/v1/events?after=$SEQ&topics=agent:$
 - **Remember the last `id`.** After a lost connection, ask again with it as `after`. The hub sends what you missed. An empty comment says that you have everything so far. If nothing comes for 30 seconds, not even that, the connection is dead.
 - **If you loaded several things,** follow from the smallest `seq`, and skip events for data that has a larger one.
 - **After `reset`** the hub can't say what you missed, such as after a week. Load everything again. This event has no `id`.
+- **Say what the user is looking at** with `looking_at=` and the IDs of those agents. No device is notified about them as long as you follow. Leave it out while your window is in the background, and after some minutes without input. Otherwise a chat left open on a computer would be silent on the phone.
+- **For changed files,** name the workspaces in `show=`. The hub keeps them up to date as long as you follow. It says nothing about the user.
 - **Ignore events that you don't know.** New ones come with each version. `KnownEvent` in openapi.json lists those of today, and what each has as `data`.
 - **Wait a little longer after each failed try,** up to 30 seconds, and try at once when the network is back.
 

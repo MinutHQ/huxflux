@@ -99,6 +99,22 @@ async fn an_app_can_name_the_events_that_matter() {
 }
 
 #[tokio::test]
+async fn what_the_user_looks_at_ends_with_the_window() {
+    let (hub, folder) = (ScriptedHub::start().await, tempfile::tempdir().unwrap());
+    let (sdk, this) = app(folder.path(), &keys(), &hub.url()).await;
+    let _list = this.follow_in_background(LIST.into(), topics());
+    this.show(vec!["wsp_1".into(), "wsp_2".into()]);
+    this.looking_at(vec!["agt_1".into()]);
+    until("both are said", || hub.followed().ends_with("&show=wsp_1,wsp_2&looking_at=agt_1")).await;
+    this.looking_at(vec![]);
+    until("it stays open", || hub.followed().ends_with("&show=wsp_1,wsp_2")).await;
+    this.looking_at(vec!["agt_1".into()]);
+    until("the user is back", || hub.followed().ends_with("&looking_at=agt_1")).await;
+    sdk.set_active(false);
+    until("nobody looks", || hub.followed().ends_with("&chats=&topics=things")).await;
+}
+
+#[tokio::test]
 async fn without_a_window_only_what_the_app_chose_goes_on() {
     let (hub, folder) = (ScriptedHub::start().await, tempfile::tempdir().unwrap());
     let gate = Gate::to(hub.address).await;

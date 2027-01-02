@@ -1,6 +1,8 @@
 use std::{
     collections::{HashSet, VecDeque},
     convert::Infallible,
+    fmt::Display,
+    str::FromStr,
     sync::Arc,
     time::Duration,
 };
@@ -13,7 +15,8 @@ use axum::{
 };
 use futures_util::{Stream, stream::unfold};
 use huxflux_access::{CLIENT_REMOVED, clients};
-use huxflux_kernel::{Error, Result, WorkspaceId};
+use huxflux_kernel::{Error, Result};
+use huxflux_notifications::Lookers;
 use huxflux_protocol::Event;
 use huxflux_store::{Replay, Store, current_seq};
 use huxflux_web::{Failed, Query, Sender, Web};
@@ -42,6 +45,9 @@ struct Follow {
     chats: Option<String>,
     /// Workspaces whose changed files are kept up to date as long as you follow, separated by commas.
     show: Option<String>,
+    /// Agents whose chats the user has in front of them now, separated by commas. As long as you follow, no device is
+    /// notified about them, also not later. Leave it out when your window is in the background or nobody uses it.
+    looking_at: Option<String>,
 }
 
 /// Follow what happens, as Server-Sent Events.
@@ -53,22 +59,24 @@ async fn follow(
     State(web): State<Web>,
     Extension(sender): Extension<Sender>,
     Extension(viewers): Extension<Viewers>,
+    Extension(lookers): Extension<Lookers>,
     Query(query): Query<Follow>,
     headers: HeaderMap,
 ) -> Result<Sse<impl Stream<Item = Result<Frame, Infallible>>>, Failed> {
     // Browsers send this themselves when they reconnect, and it is newer than what is in the address.
     let resumed = headers.get("last-event-id").and_then(|id| id.to_str().ok()?.parse().ok());
-    let shown = query.show.as_deref().map(workspaces).transpose()?.unwrap_or_default();
-    let showing = viewers.show(&web, shown).await?;
+    let shown = query.show.as_deref().map(ids::<Vec<_>, _>).transpose()?.unwrap_or_default();
+    let looked_at = query.looking_at.as_deref().map(ids).transpose()?.unwrap_or_default();
     let topics = Topics::parse(query.topics.as_deref(), query.chats.as_deref())?;
+    let open = (viewers.show(&web, shown).await?, lookers.look(looked_at));
     let follower = Follower::start(web, sender, resumed.or(query.after), topics).await?;
-    let frames = unfold((follower, showing), async |(mut follower, showing)| {
-        Some((Ok(follower.next().await?), (follower, showing)))
+    let frames = unfold((follower, open), async |(mut follower, open)| {
+        Some((Ok(follower.next().await?), (follower, open)))
     });
     Ok(Sse::new(frames).keep_alive(KeepAlive::new().interval(Duration::from_secs(15))))
 }
 
-fn workspaces(text: &str) -> Result<Vec<WorkspaceId>> {
+fn ids<All: FromIterator<Id>, Id: FromStr<Err: Display>>(text: &str) -> Result<All> {
     text.split(',')
         .map(|id| id.trim().parse().map_err(|error| Error::invalid("invalid_id", format!("{error}"))))
         .collect()

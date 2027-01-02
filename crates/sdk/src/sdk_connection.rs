@@ -31,6 +31,7 @@ pub(crate) struct Connection {
     pub(crate) ways: Arc<Ways>,
     followed: Mutex<Vec<Weak<Followed>>>,
     shown: Mutex<BTreeSet<String>>,
+    looked_at: Mutex<BTreeSet<String>>,
     /// What to follow has changed.
     asked: Notify,
     /// Something has changed for which it is worth to try at once.
@@ -71,6 +72,7 @@ impl Connection {
             ways,
             followed: Mutex::default(),
             shown: Mutex::default(),
+            looked_at: Mutex::default(),
             asked: Notify::new(),
             again: Notify::new(),
             active,
@@ -93,6 +95,11 @@ impl Connection {
 
     pub(crate) fn show(&self, workspaces: BTreeSet<String>) {
         *self.shown.lock().unwrap_or_else(PoisonError::into_inner) = workspaces;
+        self.asked.notify_one();
+    }
+
+    pub(crate) fn looking_at(&self, agents: BTreeSet<String>) {
+        *self.looked_at.lock().unwrap_or_else(PoisonError::into_inner) = agents;
         self.asked.notify_one();
     }
 
@@ -248,9 +255,12 @@ impl Connection {
             let topics = if can_say { format!("&topics={}", list(&topics)) } else { String::new() };
             return format!("&chats={}{topics}", list(&chats));
         }
-        let shown = self.shown.lock().unwrap_or_else(PoisonError::into_inner);
-        let show = if shown.is_empty() { String::new() } else { format!("&show={}", list(&shown)) };
-        format!("&chats={}{show}", list(&chats))
+        let named = |name: &str, all: &Mutex<BTreeSet<String>>| {
+            let all = all.lock().unwrap_or_else(PoisonError::into_inner);
+            if all.is_empty() { String::new() } else { format!("&{name}={}", list(&all)) }
+        };
+        let (show, looking) = (named("show", &self.shown), named("looking_at", &self.looked_at));
+        format!("&chats={}{show}{looking}", list(&chats))
     }
 
     /// Returns `None` if something else has to be followed now.

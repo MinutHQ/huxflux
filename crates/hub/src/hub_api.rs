@@ -20,7 +20,7 @@ use huxflux_files::Files;
 use huxflux_importer::Copies;
 use huxflux_kernel::{Error, ErrorKind};
 use huxflux_machines::{Listener, Live, Timing};
-use huxflux_notifications::Ways;
+use huxflux_notifications::{Lookers, Ways};
 use huxflux_plugins::Plugins;
 use huxflux_previews::Previews;
 use huxflux_pulls::CodeHosts;
@@ -154,6 +154,8 @@ pub(crate) struct Parts {
     pub(crate) here: Here,
     /// For what an import from the earlier version reads.
     pub(crate) copies: Copies,
+    /// The chats that the user is looking at.
+    pub(crate) lookers: Lookers,
     /// Other versions of Huxflux.
     pub(crate) updates: Updates,
     /// Whether clients hear what agents do now.
@@ -204,6 +206,7 @@ pub(crate) fn routes(
         .layer(Extension(parts.updates))
         .layer(Extension(parts.here))
         .layer(Extension(Viewers::default()))
+        .layer(Extension(parts.lookers))
         .layer(Extension(parts.live))
         .layer(Extension(files))
         .layer(DefaultBodyLimit::max(MAX_BODY))

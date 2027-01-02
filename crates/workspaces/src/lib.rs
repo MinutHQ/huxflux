@@ -78,7 +78,7 @@ pub use workspaces_model::{
 pub use workspaces_queries::{
     changed_files, folder_is_used, is_address, merges, places, project_line, project_lines, repositories,
     repository, repository_in, repository_like, run_script, run_script_in, setup, setup_script,
-    shown_workspaces, source_control, waits_for_setup, work_in, workspace, workspaces, workspaces_on,
+    source_control, waits_for_setup, work_in, workspace, workspaces, workspaces_on,
 };
 pub use workspaces_reactions::react;
 pub use workspaces_rescue::{Rescue, UnsavedWork};

@@ -4824,6 +4824,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "looking_at",
+            "in": "query",
+            "description": "Agents whose chats the user has in front of them now, separated by commas. As long as you follow, no device is\nnotified about them, also not later. Leave it out when your window is in the background or nobody uses it.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {

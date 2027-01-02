@@ -12,6 +12,8 @@ What every app needs to talk to a hub: the Mac, iOS and Android apps [through Sw
 | `Hub::send`, `outcome`, `commands`, `forget` | Changes something, once |
 | `Hub::send_unsaved` | The same for something secret, now or not at all. See [below](#secrets) |
 | `Hub::upload`, `download` | Files that go on after a lost connection |
+| `Hub::show` | Keeps the changed files of some workspaces up to date |
+| `Hub::looking_at` | The chats in front of the user now. No device is notified about them, so call it with nothing while the window is in the background or nobody uses the device |
 | `Hub::register_phone`, `open_notification` | Notifications on a phone |
 | `Hub::preview` | A server of an agent on this device, through the [viewer](../viewer/README.md) |
 | `Hub::page_data` | What the page of an artifact saves, and whether the user lets it. See the [guide](../hub/GUIDE.md#pages-that-save-something) |

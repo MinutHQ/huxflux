@@ -1,11 +1,10 @@
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use huxflux_agents::{Agent, TurnState, agents, is_active, last_turns};
 use huxflux_attention::needs;
 use huxflux_crashes::{Series, worth_telling};
 use huxflux_kernel::{AgentId, Result};
 use huxflux_tasks::{CheckState, Filter, Task, TaskState, tasks};
-use huxflux_workspaces::shown_workspaces;
 use rusqlite::Connection;
 
 use crate::{
@@ -30,14 +29,18 @@ pub fn overview(connection: &Connection, ways: &Ways) -> Result<Overview> {
 #[derive(Clone, Debug)]
 pub(crate) struct Current {
     pub(crate) notice: Notice,
-    /// An app shows this agent now, so the user knows.
+    /// The user looks at this agent now, so they know.
     pub(crate) is_watched: bool,
     /// The user has seen it, so no device has to show it any more. It can still be in "Needs you".
     pub(crate) is_read: bool,
 }
 
 /// Worked out from what is saved, so nothing is missed while the hub is off.
-pub(crate) fn current(connection: &Connection, now_ms: i64) -> Result<Vec<Current>> {
+pub(crate) fn current(
+    connection: &Connection,
+    looked_at: &HashSet<AgentId>,
+    now_ms: i64,
+) -> Result<Vec<Current>> {
     let tasks = tasks(connection, &Filter::default())?;
     let mut notices: Vec<Notice> = needs(connection)?.into_iter().map(Notice::from).collect();
     let agents: BTreeMap<AgentId, Agent> =
@@ -46,10 +49,9 @@ pub(crate) fn current(connection: &Connection, now_ms: i64) -> Result<Vec<Curren
     notices.extend(tasks.into_iter().filter_map(failed_check));
     let zone = notifications_store::quiet_hours(connection)?.map(|hours| hours.zone);
     notices.extend(worth_telling(connection, now_ms)?.iter().map(|series| crashed(series, zone.as_deref())));
-    let shown = shown_workspaces(connection)?;
     let current = notices.into_iter().map(|notice| {
         let agent = notice.agent.and_then(|id| agents.get(&id));
-        let is_watched = agent.is_some_and(|agent| shown.contains(&agent.workspace));
+        let is_watched = notice.agent.is_some_and(|id| looked_at.contains(&id));
         // While the user looks at something, news about it is over. What waits for an answer isn't.
         let is_seen = is_watched && matches!(notice.kind, Topic::News(_));
         let is_chat_read = notice.kind.is_in_chat() && agent.is_some_and(|agent| !agent.reading.has_news);

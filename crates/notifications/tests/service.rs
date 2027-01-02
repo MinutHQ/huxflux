@@ -11,7 +11,8 @@ use tokio::{sync::oneshot, time::timeout};
 async fn it_sends_when_something_happens_and_when_time_has_passed_and_stops_with_the_hub() {
     let mut world = World::new().await;
     let phone = world.phone("one").await;
-    let service = NotificationsService { store: world.hub.store.clone(), ways: world.ways.clone() };
+    let (store, ways, lookers) = (world.hub.store.clone(), world.ways.clone(), world.lookers.clone());
+    let service = NotificationsService { store, ways, lookers };
     let (stop, stopped) = oneshot::channel::<()>();
     let running = Supervisor::new(MOMENT).with(service).run(async {
         stopped.await.ok();

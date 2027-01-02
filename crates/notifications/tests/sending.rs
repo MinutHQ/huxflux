@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Duration};
+use std::{collections::HashSet, sync::Arc, time::Duration};
 
 use crate::support::{MOMENT, World};
 use huxflux_notifications::{Courier, Failure, Step};
@@ -81,19 +81,30 @@ async fn nothing_is_sent_about_what_the_user_looks_at() {
     assert_eq!(world.phones.heard("one"), ["bob: It has finished."]);
 
     let working = world.start(ann).await;
-    let viewers = Viewers::new(Duration::ZERO);
-    let web = Web::new(world.hub.store.clone());
-    let both = vec![world.workspace(ann).await, world.workspace(bob).await];
-    let showing = viewers.show(&web, both).await.unwrap();
+    let looking = world.lookers.look(HashSet::from([ann, bob]));
     world.settle().await;
     assert_eq!(world.phones.heard("one"), ["(taken back)"], "the user has seen it");
     world.ask(working, "Which?").await;
     world.pass(MOMENT).await;
-    drop(showing);
-    web.tasks.close();
-    web.tasks.wait().await;
+    drop(looking);
     world.pass(HOUR).await;
     assert_eq!(world.phones.heard("one").len(), 0, "also not once the user looks away");
+}
+
+#[tokio::test]
+async fn a_chat_that_is_only_open_somewhere_is_announced() {
+    let mut world = World::new().await;
+    world.phone("one").await;
+    let (ann, bob) = (world.worker("ann").await, world.worker("bob").await);
+    let (asks_ann, asks_bob) = (world.start(ann).await, world.start(bob).await);
+    let web = Web::new(world.hub.store.clone());
+    let open = vec![world.workspace(ann).await, world.workspace(bob).await];
+    let _showing = Viewers::new(Duration::ZERO).show(&web, open).await.unwrap();
+    let _looking = world.lookers.look(HashSet::from([bob]));
+    world.ask(asks_ann, "Which?").await;
+    world.ask(asks_bob, "Where?").await;
+    world.pass(MOMENT).await;
+    assert_eq!(world.phones.heard("one"), ["ann: Which?"], "its files are live, but nobody looks at it");
 }
 
 #[tokio::test]
@@ -182,7 +193,8 @@ async fn a_restart_repeats_nothing_and_misses_nothing() {
         () = world.phones.arrived.notified() => {}
     }
     world.asks(bob, "Where?").await;
-    world.courier = Courier::start(world.hub.store.clone(), world.ways.clone()).await.unwrap();
+    world.courier =
+        Courier::start(world.hub.store.clone(), world.ways.clone(), world.lookers.clone()).await.unwrap();
     world.pass(MOMENT).await;
     world.pass(HOUR).await;
     assert_eq!(world.phones.heard("one"), ["ann: Which?", "bob: Where?"]);

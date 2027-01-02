@@ -6,7 +6,7 @@ pub(crate) use Caller::User;
 use huxflux_access::add_client;
 use huxflux_agents::{AgentsListener, NewAgent, NewMessage, agent, create_agent, send_message};
 use huxflux_kernel::{AgentId, ClientId, DeviceId, MachineId, RequestId, Result, TurnId, WorkspaceId};
-use huxflux_notifications::{Courier, Device, NewDevice, Step, Ways, add_device, overview};
+use huxflux_notifications::{Courier, Device, Lookers, NewDevice, Step, Ways, add_device, overview};
 use huxflux_policy::{Attempted, Caller};
 use huxflux_protocol::{
     Outcome, PREPARE_WORKSPACE, PrepareWorkspace, START_TURN, StartTurn, TURN_ASKED, TURN_ENDED, TurnAsked,
@@ -29,6 +29,7 @@ pub(crate) struct World {
     machine: MachineId,
     pub(crate) phones: Arc<Phones>,
     pub(crate) ways: Ways,
+    pub(crate) lookers: Lookers,
     pub(crate) courier: Courier,
 }
 
@@ -60,8 +61,9 @@ impl World {
         let runner = hub.connect(machine).await;
         let phones = Arc::new(Phones::default());
         let ways = Ways::new(vec![Box::new(ByPhone(Arc::clone(&phones)))]);
-        let courier = Courier::start(hub.store.clone(), ways.clone()).await.unwrap();
-        Self { hub, clock, runner, machine, phones, ways, courier }
+        let lookers = Lookers::new(Duration::ZERO);
+        let courier = Courier::start(hub.store.clone(), ways.clone(), lookers.clone()).await.unwrap();
+        Self { hub, clock, runner, machine, phones, ways, lookers, courier }
     }
 
     pub(crate) async fn run<T: Send + 'static>(

@@ -99,6 +99,7 @@ async fn mistakes_get_an_error_with_a_stable_code() {
         (Method::POST, "/v1/repositories".into(), json!({ "name": "" }), 400, "invalid_name"),
         (Method::GET, "/v1/events?topics=".into(), Value::Null, 400, "invalid_topics"),
         (Method::GET, "/v1/events?show=x".into(), Value::Null, 400, "invalid_id"),
+        (Method::GET, "/v1/events?looking_at=x".into(), Value::Null, 400, "invalid_id"),
         (Method::GET, format!("/v1/events?show={gone_workspace}"), Value::Null, 404, "workspace_not_found"),
         (
             Method::GET,

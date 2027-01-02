@@ -110,6 +110,41 @@ async fn an_app_finds_files_before_the_first_message() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_app_adds_a_repository_with_one_of_its_branches_as_the_base() {
+    let computer = Computer::new().await;
+    let _hub = computer.start(&["hub"]).await;
+    let _runner = computer.start(&["runner"]).await;
+    let client = computer.client().await;
+    let machine = machine(&client).await;
+    let id = repository(&computer, &client, &machine).await;
+    client.send(Method::DELETE, &format!("/v1/repositories/{id}"), &Value::Null).await;
+    let folder = computer.home.path().join("repository");
+    git(&folder, &["branch", "develop"]).await;
+
+    let folder = folder.to_str().unwrap();
+    let path = |rest: &str| format!("/v1/lines?machine={machine}{rest}");
+    let (_, found) = client.send(Method::GET, &path(&format!("&folder={folder}")), &Value::Null).await;
+    let names: Vec<_> = found["lines"].as_array().unwrap().iter().map(|line| &line["name"]).collect();
+    assert_eq!(names, ["main", "develop"]);
+    let refused = async |path: String| client.refused(Method::GET, &path, &Value::Null).await.1;
+    assert_eq!(refused(path(&format!("&folder={folder}/gone"))).await, "folder_missing");
+    assert_eq!(refused(path("")).await, "no_repository");
+    assert_eq!(refused(path("&url=--upload-pack=sh")).await, "invalid_url");
+    assert_eq!(refused(format!("/v1/lines?folder={folder}")).await, "no_machine");
+
+    let place = json!({ "machine": machine, "folder": folder });
+    let new = json!({ "name": "app", "folder": place, "base": "develop" });
+    let added = client.post("/v1/repositories", &new).await;
+    assert_eq!((&added["id"], &added["came_back"]), (&json!(id), &json!(true)));
+    assert_eq!(client.get("/v1/repositories").await.1[0]["base"], "develop");
+
+    let change = json!({ "stop_programs": true });
+    assert_eq!(client.send(Method::PATCH, "/v1/archiving", &change).await.0.as_u16(), 204);
+    let now = json!({ "archive_merged": false, "stop_programs": true });
+    assert_eq!(client.get("/v1/archiving").await.1, now);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn an_app_sets_up_a_repository_and_runs_its_program() {
     let computer = Computer::new().await;
     let _hub = computer.start(&["hub"]).await;

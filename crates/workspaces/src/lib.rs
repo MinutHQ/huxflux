@@ -45,7 +45,7 @@ mod workspaces_store;
 mod workspaces_viewers;
 
 pub use commands::{
-    add_repository::{add_repository, add_repository_in},
+    add_repository::{AddedRepository, NewRepository, add_repository, add_repository_in},
     adopt_workspace::adopt_workspace,
     begin_workspace::begin_workspace,
     change_repository::change_repository,
@@ -72,7 +72,7 @@ pub use workspaces_http::routes;
 pub use workspaces_merges::{Merge, MergeState, NewMerge};
 pub use workspaces_model::{
     EarlierWork, NewWorkspace, ProjectLine, Publication, Repository, RepositoryFolder, SavedCopy, Work,
-    Workspace, WorkspaceState,
+    Workspace, WorkspaceState, unknown_source,
 };
 pub use workspaces_queries::{
     changed_files, folder_is_used, merges, project_line, project_lines, repositories, repository,

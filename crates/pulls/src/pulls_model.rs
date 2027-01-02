@@ -102,6 +102,8 @@ pub struct HostState {
     pub problem: Option<Trouble>,
     /// Nothing is asked before this.
     pub waits_until_ms: Option<i64>,
+    /// The user asked for a check, and the host hasn't answered yet.
+    pub is_checking: bool,
     /// Repositories that can't be read, by name.
     pub repositories: BTreeMap<String, Trouble>,
 }

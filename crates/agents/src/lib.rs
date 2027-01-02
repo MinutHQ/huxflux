@@ -120,7 +120,7 @@ mod commands {
 
 pub use agents_access::{access, reach};
 pub use agents_activity::Activity;
-pub use agents_archiving::{Archiving, archiving};
+pub use agents_archiving::{Archiving, ArchivingChange, archiving};
 pub use agents_archiving_flow::{work_goes_on, work_merged};
 pub use agents_choices::{AllowedHarness, Choice, Choices, Wanted, check_reason};
 pub use agents_commands::{AsCommand, Commands, CommandsFrom, commands};
@@ -162,18 +162,44 @@ pub use agents_usage_service::UsageService;
 pub use agents_versions::{Point, Version};
 pub use agents_work::{Work, WorkState, work_for};
 pub use commands::{
-    add_repository::add_repository, answer_approval::answer_approval, answer_limit::answer_limit,
-    answer_question::answer_question, answer_secret::answer_secret, answer_talk::answer_talk,
-    answer_words::answer_words, archive_agent::archive_agent, cancel_message::cancel_message,
-    change_harness::change_harness, change_repository::change_repository,
-    choose_for_worker::choose_for_worker, continue_elsewhere::continue_elsewhere, copy_agent::copy_agent,
-    create_agent::create_agent, delete_agent::delete_agent, delete_credential::delete_credential,
-    dismiss_failure::dismiss_failure, dismiss_mention::dismiss_mention, fetch_file::fetch_file,
-    go_back::go_back, import_agent::import_agent, mark_read::mark_read, mark_unread::mark_unread,
-    open_version::open_version, pin_agent::pin_agent, remove_repository::remove_repository,
-    rename_agent::rename_agent, restore_agent::restore_agent, send_message::send_message,
-    set_archiving::set_archiving, set_choices::set_choices, set_limits::set_limits, set_naming::set_naming,
-    set_new_chats::set_new_chats, set_settings::set_settings, stop_agent::stop_agent, tell_agent::tell_agent,
+    add_repository::add_repository,
+    answer_approval::answer_approval,
+    answer_limit::answer_limit,
+    answer_question::answer_question,
+    answer_secret::answer_secret,
+    answer_talk::answer_talk,
+    answer_words::answer_words,
+    archive_agent::archive_agent,
+    cancel_message::cancel_message,
+    change_harness::change_harness,
+    change_repository::change_repository,
+    choose_for_worker::choose_for_worker,
+    continue_elsewhere::continue_elsewhere,
+    copy_agent::copy_agent,
+    create_agent::create_agent,
+    delete_agent::delete_agent,
+    delete_credential::delete_credential,
+    dismiss_failure::dismiss_failure,
+    dismiss_mention::dismiss_mention,
+    fetch_file::fetch_file,
+    go_back::go_back,
+    import_agent::import_agent,
+    mark_read::mark_read,
+    mark_unread::mark_unread,
+    open_version::open_version,
+    pin_agent::pin_agent,
+    remove_repository::remove_repository,
+    rename_agent::rename_agent,
+    restore_agent::restore_agent,
+    send_message::send_message,
+    set_archiving::{change_archiving, set_archiving},
+    set_choices::set_choices,
+    set_limits::set_limits,
+    set_naming::set_naming,
+    set_new_chats::set_new_chats,
+    set_settings::set_settings,
+    stop_agent::stop_agent,
+    tell_agent::tell_agent,
 };
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[

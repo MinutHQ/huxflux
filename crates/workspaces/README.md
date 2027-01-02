@@ -8,7 +8,7 @@ Repositories, and the folders agents work in, as the hub sees them. The runner d
 
 | Item | What it does |
 |---|---|
-| `add_repository`, `set_repository_folder` | Add a repository by address, by a folder on a machine, or both. Use `add_repository` of [`agents`](../agents), which brings its chats back too. |
+| `add_repository`, `set_repository_folder` | Add a repository by address, by a folder on a machine, or both, and with the base if it isn't the main line. Use `add_repository` of [`agents`](../agents), which brings its chats back too. |
 | `check_folder_there` | Asks a machine whether a folder exists. If the machine can't say it, the answer is why. |
 | `change_repository` | Its name, and the base where new work starts |
 | `hide_repository` | Takes it from the list. Nothing new starts in it, and its workspaces stay. Adding its address or its folder again brings it back with its settings. Use `remove_repository` of [`agents`](../agents), which archives its chats too. |

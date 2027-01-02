@@ -105,11 +105,13 @@ pub fn signed_out(connection: &Connection) -> Result<Vec<(String, Trouble)>> {
     pulls_store::signed_out(connection)
 }
 
-pub(crate) fn host_states(connection: &Connection, hosts: &CodeHosts) -> Result<Vec<HostState>> {
+/// How the hub gets on with each code host.
+pub fn host_states(connection: &Connection, hosts: &CodeHosts) -> Result<Vec<HostState>> {
     let state = |host: Description| -> Result<HostState> {
         let account = pulls_store::account(connection, &host.id)?;
         Ok(HostState {
             repositories: pulls_store::places_in_trouble(connection, &host.id)?,
+            is_checking: pulls_store::is_checking(connection, &host.id)?,
             host,
             problem: account.problem,
             waits_until_ms: Some(account.wait_until_ms).filter(|until| *until > 0),

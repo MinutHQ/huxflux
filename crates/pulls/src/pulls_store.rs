@@ -19,10 +19,12 @@ pub(crate) struct Place {
     pub(crate) wait_until_ms: i64,
     pub(crate) failures: u32,
     pub(crate) problem: Option<Trouble>,
+    /// The user wants to know now whether it can be read.
+    pub(crate) is_asked: bool,
 }
 
 /// The sign-in of one code host.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Account {
     pub(crate) wait_until_ms: i64,
     pub(crate) failures: u32,
@@ -219,6 +221,7 @@ fn place_row(row: &Row<'_>) -> rusqlite::Result<Place> {
         wait_until_ms: row.get("wait_until_ms")?,
         failures: row.get("failures")?,
         problem: json(row, "problem")?,
+        is_asked: row.get("is_asked")?,
     })
 }
 
@@ -251,8 +254,8 @@ pub(crate) fn save_place(connection: &Connection, host: &str, place: &Place) -> 
     connection
         .prepare_cached(
             "INSERT OR REPLACE INTO pulls_repositories (host, name, current, parent, cursor, revision,
-                 read_at_ms, next_at_ms, wait_until_ms, failures, problem)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                 read_at_ms, next_at_ms, wait_until_ms, failures, problem, is_asked)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
         )?
         .execute(params![
             host,
@@ -266,7 +269,21 @@ pub(crate) fn save_place(connection: &Connection, host: &str, place: &Place) -> 
             place.wait_until_ms,
             place.failures,
             text(place.problem.as_ref())?,
+            place.is_asked,
         ])?;
+    Ok(())
+}
+
+/// Whether the user still waits for an answer of this host.
+pub(crate) fn is_checking(connection: &Connection, host: &str) -> Result<bool> {
+    let sql = "SELECT 1 FROM pulls_repositories WHERE host = ?1 AND is_asked = 1";
+    Ok(connection.prepare_cached(sql)?.exists([host])?)
+}
+
+/// The answer was about the whole host.
+pub(crate) fn stop_checking(connection: &Connection, host: &str) -> Result<()> {
+    let sql = "UPDATE pulls_repositories SET is_asked = 0 WHERE host = ?1 AND is_asked = 1";
+    connection.prepare_cached(sql)?.execute([host])?;
     Ok(())
 }
 

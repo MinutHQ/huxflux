@@ -23,7 +23,7 @@ use crate::{
     pulls_model::{Trouble, Wanted},
     pulls_reactions::follow_all,
     pulls_schedule::{HOUR_MS, MINUTE_MS, SECOND_MS},
-    pulls_store::{self, Place},
+    pulls_store::{self, Account, Place},
 };
 
 /// Hosts end their own requests earlier. This only keeps a faulty one from stopping its queue.
@@ -191,8 +191,8 @@ fn plan(connection: &Connection, host: &dyn CodeHost, now_ms: i64) -> Result<Res
     for place in pulls_store::places_to_read(connection, &id)? {
         let what = if place.current.is_none() { What::Repository } else { What::Changes };
         let due_at_ms = place.next_at_ms.unwrap_or(now_ms).max(place.wait_until_ms);
-        let job = Job { place, what, is_asked: false };
-        let at_ms = due_at_ms.max(free_at_ms(job.request())?);
+        let job = Job { is_asked: place.is_asked, place, what };
+        let at_ms = if job.is_asked { due_at_ms } else { due_at_ms.max(free_at_ms(job.request())?) };
         if at_ms <= now_ms {
             return Ok(Ok(job));
         }
@@ -212,13 +212,26 @@ fn save(
     if let Some(used) = answer.used {
         save_limit(tx, &host.id, limit, used, !job.is_asked)?;
     }
+    let before = state(tx, &host.id)?;
     match answer.result {
         Ok(found) => {
-            set_account(tx, &host.id, 0, 0, None)?;
-            save_found(tx, host, job, found, after)
+            pulls_store::save_account(tx.connection(), &host.id, &Account::default())?;
+            save_found(tx, host, job, found, after)?;
         }
-        Err(error) => save_failure(tx, &host.id, job, &error),
+        Err(error) => save_failure(tx, &host.id, job, &error)?,
     }
+    let now = state(tx, &host.id)?;
+    if now == before {
+        return Ok(());
+    }
+    let (Account { problem, wait_until_ms, .. }, is_checking) = now;
+    let waits_until_ms = Some(wait_until_ms).filter(|until| *until > 0);
+    let event = PullEvent::HostChanged { problem, waits_until_ms, is_checking };
+    tx.publish(NewEvent::new(format!("code-host:{}", host.id), None, &event)?)
+}
+
+fn state(tx: &Tx<'_>, host: &str) -> Result<(Account, bool)> {
+    Ok((pulls_store::account(tx.connection(), host)?, pulls_store::is_checking(tx.connection(), host)?))
 }
 
 pub(crate) fn save_limit(tx: &Tx<'_>, host: &str, name: &str, used: Used, is_background: bool) -> Result<()> {
@@ -237,7 +250,7 @@ fn save_found(
     let name = &job.place.name;
     // It may have changed while the request was on its way.
     let mut place = pulls_store::place(tx.connection(), &host.id, name)?.unwrap_or(job.place.clone());
-    (place.failures, place.wait_until_ms, place.problem) = (0, 0, None);
+    (place.failures, place.wait_until_ms, place.problem, place.is_asked) = (0, 0, None, false);
     let is_same = place.revision == job.place.revision;
     match found {
         Found::Repository(found) => return found_repository(tx, &host.id, place, found),
@@ -268,17 +281,18 @@ fn save_failure(tx: &mut Tx<'_>, host: &str, job: &Job, error: &HostError) -> Re
     let name = &job.place.name;
     let mut place = pulls_store::place(tx.connection(), host, name)?.unwrap_or(job.place.clone());
     let is_same = place.revision == job.place.revision;
+    place.is_asked = false;
     match error.kind {
         HostErrorKind::RateLimited { until_ms } => {
             let until_ms = until_ms.filter(|until| *until > now_ms);
             let until_ms = until_ms.unwrap_or_else(|| after(MINUTE_MS, HOUR_MS));
-            set_account(tx, host, until_ms, failures, Some(trouble.clone()))?;
+            set_problem(tx, host, until_ms, failures, trouble.clone())?;
         }
         HostErrorKind::NotSignedIn => {
-            set_account(tx, host, after(MINUTE_MS, HOUR_MS / 2), failures, Some(trouble.clone()))?;
+            set_problem(tx, host, after(MINUTE_MS, HOUR_MS / 2), failures, trouble.clone())?;
         }
         HostErrorKind::Unavailable => {
-            set_account(tx, host, after(5 * SECOND_MS, 10 * MINUTE_MS), failures, Some(trouble.clone()))?;
+            set_problem(tx, host, after(5 * SECOND_MS, 10 * MINUTE_MS), failures, trouble.clone())?;
             place.failures += 1;
             // One repository can fail while the others work, such as a very large one.
             place.wait_until_ms = now_ms + wait_after(place.failures, 10 * SECOND_MS, HOUR_MS / 2);
@@ -288,7 +302,7 @@ fn save_failure(tx: &mut Tx<'_>, host: &str, job: &Job, error: &HostError) -> Re
         | HostErrorKind::Unsupported
         | HostErrorKind::Conflict
         | HostErrorKind::Outdated => {
-            set_account(tx, host, 0, 0, None)?;
+            pulls_store::save_account(tx.connection(), host, &Account::default())?;
             place.failures += 1;
             place.problem = Some(trouble.clone());
             place.wait_until_ms = now_ms + wait_after(place.failures, HOUR_MS, 24 * HOUR_MS);
@@ -311,25 +325,11 @@ fn save_failure(tx: &mut Tx<'_>, host: &str, job: &Job, error: &HostError) -> Re
     Ok(())
 }
 
-fn set_account(
-    tx: &mut Tx<'_>,
-    host: &str,
-    wait_until_ms: i64,
-    failures: u32,
-    problem: Option<Trouble>,
-) -> Result<()> {
-    let before = pulls_store::account(tx.connection(), host)?;
-    if (before.wait_until_ms, before.failures, &before.problem) == (wait_until_ms, failures, &problem) {
-        return Ok(());
-    }
-    let account = pulls_store::Account { wait_until_ms, failures, problem };
-    pulls_store::save_account(tx.connection(), host, &account)?;
-    let until = Some(wait_until_ms).filter(|until| *until > 0);
-    tx.publish(NewEvent::new(
-        format!("code-host:{host}"),
-        None,
-        &PullEvent::HostChanged { problem: account.problem, waits_until_ms: until },
-    )?)
+/// What is wrong with the whole host, so nothing else is asked before then.
+fn set_problem(tx: &Tx<'_>, host: &str, wait_until_ms: i64, failures: u32, problem: Trouble) -> Result<()> {
+    pulls_store::stop_checking(tx.connection(), host)?;
+    let account = Account { wait_until_ms, failures, problem: Some(problem) };
+    pulls_store::save_account(tx.connection(), host, &account)
 }
 
 /// Runs a queue for each code host.

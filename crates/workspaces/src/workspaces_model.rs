@@ -2,7 +2,7 @@ use huxflux_kernel::{Error, MachineId, ProjectId, RepositoryId, Result, Workspac
 
 use crate::workspaces_events::WorkspaceEvent;
 
-use huxflux_protocol::{CopyFiles, Failure, SavedFile};
+use huxflux_protocol::{CopyFiles, Failure, RepositorySource, SavedFile};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -223,6 +223,16 @@ pub(crate) fn check_url(url: &str) -> Result<&str> {
         return Err(Error::invalid("password_in_url", "Remove the user name or password from the address."));
     }
     Ok(url)
+}
+
+/// To look at a repository before it is added.
+pub fn unknown_source(url: Option<&str>, folder: Option<&str>) -> Result<RepositorySource> {
+    let url = url.map(check_url).transpose()?.map(ToOwned::to_owned);
+    let folder = folder.map(check_folder).transpose()?.map(ToOwned::to_owned);
+    if url.is_none() && folder.is_none() {
+        return Err(Error::invalid("no_repository", "Say the address of the repository, or its folder."));
+    }
+    Ok(RepositorySource { id: RepositoryId::generate(), url, folder, without_fetch: false })
 }
 
 pub(crate) fn check_folder(folder: &str) -> Result<&str> {

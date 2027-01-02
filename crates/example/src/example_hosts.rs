@@ -18,48 +18,60 @@ use huxflux_sandboxes::{Abilities, Blueprint, Found, SandboxKind};
 use huxflux_store::Clock;
 use tokio::sync::SetOnce;
 
+const BUSY_MS: i64 = 40 * 60 * 1000;
+
 /// The ones of this example.
 pub(crate) struct Hosts {
     pub(crate) code: Arc<ExampleHost>,
     /// Where the user has to sign in first.
     pub(crate) signed_out: Arc<ExampleHost>,
+    /// Refuses more requests for now.
+    pub(crate) busy: Arc<ExampleHost>,
 }
 
 impl Hosts {
     pub(crate) fn new(clock: &Clock) -> Self {
-        let host = |name, title, is_signed_in| {
+        let host = |name, title, mood| {
             Arc::new(ExampleHost {
                 name,
                 title,
-                is_signed_in,
+                mood,
                 asked: AtomicU64::new(0),
                 clock: clock.clone(),
                 pulls: Mutex::default(),
             })
         };
         Self {
-            code: host("code.example", "Code Example", true),
-            signed_out: host("code.meadow.example", "Meadow Code", false),
+            code: host("code.example", "Code Example", Mood::Works),
+            signed_out: host("code.meadow.example", "Meadow Code", Mood::SignedOut),
+            busy: host("code.harbour.example", "Harbour Code", Mood::Busy),
         }
     }
 
     pub(crate) fn all(&self) -> Vec<Arc<dyn CodeHost>> {
-        vec![self.code.clone(), self.signed_out.clone()]
+        vec![self.code.clone(), self.signed_out.clone(), self.busy.clone()]
     }
 
     /// How often the hub has read something there.
     pub(crate) fn asked(&self) -> u64 {
-        self.code.asked.load(Relaxed) + self.signed_out.asked.load(Relaxed)
+        [&self.code, &self.signed_out, &self.busy].iter().map(|host| host.asked.load(Relaxed)).sum()
     }
 }
 
 type Pulls = BTreeMap<(String, u64), Details>;
 
+#[derive(Clone, Copy)]
+enum Mood {
+    Works,
+    SignedOut,
+    Busy,
+}
+
 /// Has the pull requests that the story puts there.
 pub(crate) struct ExampleHost {
     name: &'static str,
     title: &'static str,
-    is_signed_in: bool,
+    mood: Mood,
     asked: AtomicU64,
     clock: Clock,
     pulls: Mutex<Pulls>,
@@ -67,10 +79,19 @@ pub(crate) struct ExampleHost {
 
 impl ExampleHost {
     fn check<T>(&self, value: T) -> Answer<T> {
-        let message = format!("Sign in to {} where the hub runs.", self.title);
-        let error = HostError { kind: HostErrorKind::NotSignedIn, message };
         self.asked.fetch_add(1, Relaxed);
-        answer(if self.is_signed_in { Ok(value) } else { Err(error) })
+        let title = self.title;
+        let (kind, message) = match self.mood {
+            Mood::Works => return answer(Ok(value)),
+            Mood::SignedOut => {
+                (HostErrorKind::NotSignedIn, format!("Sign in to {title} where the hub runs."))
+            }
+            Mood::Busy => {
+                let until_ms = Some(self.now_ms() + BUSY_MS);
+                (HostErrorKind::RateLimited { until_ms }, format!("{title} allows no more requests for now."))
+            }
+        };
+        answer(Err(HostError { kind, message }))
     }
 
     fn pulls(&self) -> MutexGuard<'_, Pulls> {

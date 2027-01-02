@@ -34,7 +34,12 @@ pub enum PullEvent {
     NewsChanged(PullNews),
     /// The hub can't read from this service as usual, or can again.
     #[serde(rename = "code_host.changed")]
-    HostChanged { problem: Option<Trouble>, waits_until_ms: Option<i64> },
+    HostChanged {
+        problem: Option<Trouble>,
+        waits_until_ms: Option<i64>,
+        /// The user asked for a check, and the host hasn't answered yet.
+        is_checking: bool,
+    },
 }
 
 impl Happened for PullEvent {}

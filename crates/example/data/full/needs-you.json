@@ -231,10 +231,10 @@
     },
     {
       "agent": null,
-      "answer_at": "/v1/connect-requests/cnr_00000000000000000000000000000258/allow",
+      "answer_at": "/v1/connect-requests/cnr_0000000000000000000000000000025c/allow",
       "answers": [
         {
-          "address": "/v1/connect-requests/cnr_00000000000000000000000000000258/decline",
+          "address": "/v1/connect-requests/cnr_0000000000000000000000000000025c/decline",
           "body": {},
           "destroys": false,
           "inputs": [],
@@ -245,7 +245,7 @@
       ],
       "asked_by": null,
       "dismiss_at": null,
-      "key": "cnr_00000000000000000000000000000258",
+      "key": "cnr_0000000000000000000000000000025c",
       "kind": "connect",
       "project": null,
       "pull": null,
@@ -515,10 +515,10 @@
     },
     {
       "agent": null,
-      "answer_at": "/v1/sandboxes/sbx_00000000000000000000000000000256/start",
+      "answer_at": "/v1/sandboxes/sbx_0000000000000000000000000000025a/start",
       "answers": [
         {
-          "address": "/v1/sandboxes/sbx_00000000000000000000000000000256/start",
+          "address": "/v1/sandboxes/sbx_0000000000000000000000000000025a/start",
           "body": {},
           "destroys": false,
           "inputs": [],
@@ -529,7 +529,7 @@
       ],
       "asked_by": null,
       "dismiss_at": null,
-      "key": "sandbox-ends:sbx_00000000000000000000000000000256:1772448304000",
+      "key": "sandbox-ends:sbx_0000000000000000000000000000025a:1772448304000",
       "kind": "sandbox_ends",
       "project": null,
       "pull": null,
@@ -849,5 +849,5 @@
       "title": "Accessible buttons"
     }
   ],
-  "seq": 1491
+  "seq": 1500
 }

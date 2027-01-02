@@ -15,6 +15,7 @@ A hub with made-up work and scripted agents, for people who build apps. It is th
 [GUIDE.md](../hub/GUIDE.md) shows how to build a client with it.
 
 - **It uses a new folder below the computer's temporary folder** and deletes it at the end. It also gives its agents and Git a home folder there, and none of your environment variables but `PATH`. So it never sees your own Huxflux, keys or settings.
+- **Some things don't work on purpose.** "Old laptop" is never connected, "Meadow Code" wants a sign-in, and "Harbour Code" asks to wait. So an app can show `folder_unchecked` and `host_asked_to_wait`.
 - **It always starts with the same day.** What you do in it is gone when you stop it.
 
 ## Example data

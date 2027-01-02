@@ -1,6 +1,29 @@
 {
   "data": [
     {
+      "attention": [],
+      "checks": "none",
+      "host": "code.harbour.example",
+      "id": "pul_00000000000000000000000000000259",
+      "links": [
+        {
+          "agent": "agt_00000000000000000000000000000257",
+          "is_by_user": true
+        }
+      ],
+      "merge": null,
+      "number": 12,
+      "problem": {
+        "code": "rate_limited",
+        "message": "Harbour Code allows no more requests for now."
+      },
+      "read_at_ms": null,
+      "repository": "harbour/sea-charts",
+      "review_requests": [],
+      "summary": null,
+      "user_merge": null
+    },
+    {
       "attention": [
         "checks_failing"
       ],
@@ -270,5 +293,5 @@
       "user_merge": null
     }
   ],
-  "seq": 1491
+  "seq": 1500
 }

@@ -3,11 +3,13 @@ use huxflux_agents::{add_repository, archive_agent, create_agent, delete_agent, 
 use huxflux_kernel::{AgentId, MachineId, RepositoryId};
 use huxflux_policy::{Attempted, Caller::User};
 use huxflux_testkit::Hub;
+use huxflux_workspaces::NewRepository;
 
 const FOLDER: &str = "/home/me/notes";
 
 async fn add(hub: &Hub, machine: MachineId) -> RepositoryId {
-    hub.write(move |tx| add_repository(tx, User, "notes", None, Some((machine, FOLDER)))).await.unwrap()
+    let new = NewRepository { name: "notes", folder: Some((machine, FOLDER)), ..NewRepository::default() };
+    hub.write(move |tx| add_repository(tx, User, new)).await.unwrap().id
 }
 
 async fn start_in(hub: &Hub, machine: MachineId, repository: RepositoryId) -> AgentId {

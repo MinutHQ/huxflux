@@ -52,7 +52,7 @@ pub use pulls_merged::AfterMerge;
 pub use pulls_model::{Held, HeldReason, HostState, Link, Pull, PullDetails, Trouble};
 pub use pulls_news::PullNews;
 pub use pulls_open::{OpenPull, open_pull};
-pub use pulls_queries::{pull, pull_news, pulls, pulls_in_project, pulls_of, signed_out};
+pub use pulls_queries::{host_states, pull, pull_news, pulls, pulls_in_project, pulls_of, signed_out};
 pub use pulls_queue::{PullsService, Queue, Step};
 pub use pulls_reactions::PullsListener;
 pub use pulls_review::{ask_reviewers, set_draft};
@@ -77,5 +77,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "pulls",
         version: 4,
         sql: include_str!("../migrations/0004_news.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "pulls",
+        version: 5,
+        sql: include_str!("../migrations/0005_checks.sql"),
     },
 ];

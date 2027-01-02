@@ -15,7 +15,7 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `archive_agent`, `restore_agent` | Puts a chat away and brings it back |
 | `pin_agent` | Keeps a chat at the top of lists |
 | `delete_agent` | Deletes a chat with its workspace |
-| `set_archiving`, `archiving` | What the hub does by itself when a chat is done: archive it once its pull request is merged, and stop what it left running. Both are off by default. |
+| `set_archiving`, `change_archiving`, `archiving` | What the hub does by itself when a chat is done: archive it once its pull request is merged, and stop what it left running. Both are off by default. `PUT /v1/archiving` replaces both, and `PATCH` leaves alone what it doesn't name. |
 | `work_merged`, `work_goes_on` | [pulls](../pulls) says that an agent has no open pull request left, or has one again |
 | `add_repository`, `remove_repository` | Takes a repository from the list and archives its chats, or adds it and brings them back |
 | `answer_question` | The user's answer to a question from the agent |

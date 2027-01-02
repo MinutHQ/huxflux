@@ -17,6 +17,13 @@ pub struct Archiving {
     pub stop_programs: bool,
 }
 
+/// What you leave out stays as it is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, ToSchema)]
+pub struct ArchivingChange {
+    pub archive_merged: Option<bool>,
+    pub stop_programs: Option<bool>,
+}
+
 pub fn archiving(connection: &Connection) -> Result<Archiving> {
     saved_archiving(connection)
 }

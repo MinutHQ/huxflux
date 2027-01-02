@@ -1,5 +1,6 @@
 use huxflux_agents::{
-    Archiving, archive_agent, archiving, pin_agent, restore_agent, set_archiving, work_goes_on, work_merged,
+    Archiving, ArchivingChange, archive_agent, archiving, change_archiving, pin_agent, restore_agent,
+    set_archiving, work_goes_on, work_merged,
 };
 use huxflux_kernel::AgentId;
 use huxflux_policy::Caller::{self, User};
@@ -42,6 +43,25 @@ async fn everything_is_off_until_the_user_turns_it_on() {
     }
     assert_eq!(hub.read(archiving).await, BOTH);
     assert_eq!(hub.events_about("archiving").await, ["archiving.changed"]);
+}
+
+#[tokio::test]
+async fn each_part_can_change_alone() {
+    let hub = hub();
+    let change = async |archive_merged, stop_programs| {
+        let change = ArchivingChange { archive_merged, stop_programs };
+        hub.write(move |tx| change_archiving(tx, User, change)).await.unwrap();
+        hub.read(archiving).await
+    };
+    assert_eq!(change(Some(true), None).await, MERGED);
+    assert_eq!(change(None, Some(true)).await, BOTH);
+    assert_eq!(change(None, None).await, BOTH);
+    assert_eq!(change(None, Some(false)).await, MERGED);
+
+    let (agent, _runner) = ready_agent(&hub).await;
+    let refused =
+        hub.write(move |tx| change_archiving(tx, as_agent(agent), ArchivingChange::default())).await;
+    assert_eq!(refused.unwrap_err().code(), "user_only");
 }
 
 #[tokio::test]

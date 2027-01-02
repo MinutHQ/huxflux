@@ -815,7 +815,19 @@
       "repository": null,
       "state": "ready",
       "used_folder": null
+    },
+    {
+      "base": null,
+      "failure": null,
+      "folder": "/example/runner/workspaces/wsp_00000000000000000000000000000258",
+      "id": "wsp_00000000000000000000000000000258",
+      "line": "huxflux/newer-sea-charts",
+      "machine": "mch_00000000000000000000000000000002",
+      "operation": null,
+      "repository": "rep_00000000000000000000000000000256",
+      "state": "ready",
+      "used_folder": null
     }
   ],
-  "seq": 1491
+  "seq": 1500
 }

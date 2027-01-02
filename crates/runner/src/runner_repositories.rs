@@ -18,11 +18,17 @@ pub(crate) async fn check_folder(CheckFolder { folder }: CheckFolder) -> Result<
         Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => Err(
             Error::not_found("folder_missing", format!("There is no folder at {folder} on this machine.")),
         ),
-        Err(error) => Err(Error::denied(
-            "folder_closed",
-            format!("Huxflux can't open the folder at {folder}. {error}."),
-        )),
+        Err(error) => {
+            tracing::warn!("a folder that the user chose can't be opened: {error}");
+            Err(Error::denied("folder_closed", why_closed(&folder, error.kind())))
+        }
     }
+}
+
+/// In words for the user, so without the system's number of the error.
+fn why_closed(folder: &str, kind: ErrorKind) -> String {
+    let why = if kind == ErrorKind::PermissionDenied { " This computer doesn't allow it." } else { "" };
+    format!("Huxflux can't open the folder at {folder}.{why}")
 }
 
 impl Workspaces {
@@ -60,6 +66,13 @@ fn chosen(mut lines: Vec<RepositoryLine>, text: &str, limit: usize) -> LineList 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_closed_folder_is_explained_in_words() {
+        let why = why_closed("/secret", std::io::Error::from_raw_os_error(13).kind());
+        assert_eq!(why, "Huxflux can't open the folder at /secret. This computer doesn't allow it.");
+        assert_eq!(why_closed("/odd", ErrorKind::Other), "Huxflux can't open the folder at /odd.");
+    }
 
     #[test]
     fn the_main_line_comes_first_and_then_the_newest() {

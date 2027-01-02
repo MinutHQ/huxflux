@@ -88,7 +88,7 @@ ask -X PUT "$HUB/v1/new-chats" --json '{"harness": "scripted", "settings": {"mod
 
 `POST /v1/agents` without a `harness` uses them. Settings that it names win, and the others come from the defaults. Without a default, the answer is `no_harness`. Accounts have defaults of their own, per machine, repository and project, in `/v1/default-accounts`.
 
-To let the user choose where the work starts, list the branches with `GET /v1/repositories/{id}/lines`, and send the chosen one as `base`.
+To let the user choose where the work starts, list the branches with `GET /v1/repositories/{id}/lines`, and send the chosen one as `base`. For a repository that isn't added yet, `GET /v1/lines?machine=&folder=` or `?url=` lists them, and `POST /v1/repositories` takes the `base` too.
 
 ## Send a message, and not twice
 

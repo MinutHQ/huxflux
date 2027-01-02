@@ -35,7 +35,19 @@
       "id": "rep_0000000000000000000000000000008e",
       "name": "legacy-tools",
       "url": "https://code.meadow.example/tools/legacy-tools"
+    },
+    {
+      "base": null,
+      "folders": [
+        {
+          "folder": "/example/repositories/sea-charts",
+          "machine": "mch_00000000000000000000000000000002"
+        }
+      ],
+      "id": "rep_00000000000000000000000000000256",
+      "name": "sea-charts",
+      "url": "https://code.harbour.example/harbour/sea-charts"
     }
   ],
-  "seq": 1491
+  "seq": 1500
 }

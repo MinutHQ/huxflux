@@ -3,7 +3,7 @@ use huxflux_kernel::{MachineId, RepositoryId};
 use huxflux_machines::Live;
 use huxflux_policy::Caller;
 use huxflux_web::{Body, Command, Failed, Id, Reply, Web};
-use huxflux_workspaces::check_folder_there;
+use huxflux_workspaces::{AddedRepository, NewRepository, check_folder_there};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use utoipa_axum::{router::OpenApiRouter, routes};
@@ -15,12 +15,16 @@ pub(crate) fn routes() -> OpenApiRouter<Web> {
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
-struct NewRepository {
+#[schema(as = NewRepository)]
+struct RepositoryToAdd {
     name: String,
     /// Without one, it can only be used on machines that have a folder for it.
     url: Option<String>,
     /// Where a machine already has a copy.
     folder: Option<FolderOnMachine>,
+    /// Where new work starts, such as `develop` or `upstream/main`. Without one, it is the main line, or what a
+    /// repository that comes back had.
+    base: Option<String>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -31,8 +35,11 @@ struct FolderOnMachine {
 }
 
 #[derive(Debug, Serialize, ToSchema)]
-struct AddedRepository {
+#[schema(as = AddedRepository)]
+struct Added {
     id: RepositoryId,
+    /// It was removed before. Its settings are back, and the chats that were archived with it.
+    came_back: bool,
     /// Why the machine can't say now whether the folder exists, as a warning for the user. The repository is added
     /// anyway. Missing if the folder exists, or if there is none.
     folder_unchecked: Option<String>,
@@ -40,13 +47,13 @@ struct AddedRepository {
 
 /// Add a repository. One that was removed comes back with its settings and the chats that were archived with it, known
 /// by its address or folder. Fails with `folder_missing` or `folder_closed` if the folder can't be used.
-#[utoipa::path(post, path = "/v1/repositories", tag = "workspaces", request_body = NewRepository,
-    responses((status = 200, body = AddedRepository)))]
+#[utoipa::path(post, path = "/v1/repositories", tag = "workspaces", request_body = RepositoryToAdd,
+    responses((status = 200, body = Added)))]
 async fn add(
     State(web): State<Web>,
     Extension(caller): Extension<Caller>,
     Extension(live): Extension<Live>,
-    Body(new, command): Body<NewRepository>,
+    Body(new, command): Body<RepositoryToAdd>,
 ) -> Result<Reply, Failed> {
     caller.require_user()?;
     let folder_unchecked = match &new.folder {
@@ -55,8 +62,11 @@ async fn add(
     };
     web.run(command, move |tx| {
         let folder = new.folder.as_ref().map(|place| (place.machine, place.folder.as_str()));
-        let id = add_repository(tx, caller, &new.name, new.url.as_deref(), folder)?;
-        Ok(AddedRepository { id, folder_unchecked })
+        let RepositoryToAdd { name, url, base, .. } = &new;
+        let (url, base) = (url.as_deref(), base.as_deref());
+        let AddedRepository { id, came_back } =
+            add_repository(tx, caller, NewRepository { name, url, folder, base })?;
+        Ok(Added { id, came_back, folder_unchecked })
     })
     .await
 }

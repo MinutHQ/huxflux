@@ -129,7 +129,10 @@ chat many - Record a hike without an account
 chat many - a
 chat many - Plan a hike with friends
 
-# Last, because its time runs out.
+# Last, because their time runs out.
+repository sea-charts https://code.harbour.example/harbour/sea-charts
+chat charts sea-charts Newer sea charts
+post /v1/pulls/link {"agent": "{charts}", "url": "https://code.harbour.example/harbour/sea-charts/pull/12"}
 post sandbox=/v1/sandboxes {"name": "Test machine", "kind": "example", "image": "lantern", "minutes": 8}
 minutes 1
 # The hub looks at all sandboxes and pull requests now, and not at some time of its own.
@@ -148,6 +151,7 @@ save-chat full/chats/secret {secret}
 save-chat full/chats/usage-limit {limit}
 save-project full/project {reached}
 save full/usage-limits /v1/usage/limits
+save full/code-hosts /v1/code-hosts
 save full/approvals /v1/approvals
 save full/secret-requests /v1/secret-requests
 save full/connections /v1/connections

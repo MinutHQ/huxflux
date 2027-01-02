@@ -17,6 +17,7 @@ What the user does by hand in a workspace, next to its agent: look at files, use
 | `GET files?text=&limit=&folders=` | Files whose path has all the words, best first. Without the ignored ones. With `folders`, also folders, which end with a slash. |
 | `GET /v1/repositories/{id}/files?machine=&base=&text=&limit=&folders=` | The same before the first message, from the copy on that machine. It can be older than the repository. Without a copy: `no_copy_on_machine`. |
 | `GET /v1/repositories/{id}/lines?machine=&text=&limit=&fetch=` | The branches where work can start: the main one first, then the newest. `only_here` says that one was never pushed. They come from the machine's copy, and with `fetch=true` the newest ones are fetched first. |
+| `GET /v1/lines?machine=&url=&folder=&text=&limit=` | The same for a repository that isn't added yet, by its address or a folder on a machine |
 | `GET terminals`, `POST terminals` | List them, or open one. With `"runs": "run_script"` it starts the repository's run script, or answers `no_run_script`. |
 | `GET terminals/{terminal}/output?after=` | What it prints, as Server-Sent Events. The `id` counts bytes, so a client continues where it was. |
 | `POST terminals/{terminal}/input`, `…/size` | Type, or say how large it is shown |

@@ -2489,7 +2489,43 @@
       "usage_limit": null,
       "waiting_messages": 0,
       "workspace": "wsp_00000000000000000000000000000255"
+    },
+    {
+      "account": "first",
+      "active_at_ms": 1772447824000,
+      "activity": "idle",
+      "archived_at_ms": null,
+      "chosen_because": null,
+      "connection": null,
+      "harness": "scripted",
+      "id": "agt_00000000000000000000000000000257",
+      "is_deleting": false,
+      "leads": false,
+      "machine": "mch_00000000000000000000000000000002",
+      "name": "Newer sea charts",
+      "name_source": "user",
+      "naming": {
+        "failure": null,
+        "requests": 0,
+        "tokens": 0
+      },
+      "pinned_at_ms": null,
+      "project": null,
+      "reading": {
+        "has_news": false,
+        "marked_unread": false,
+        "read_to": 0,
+        "unread": false
+      },
+      "started_by": null,
+      "tokens": {
+        "cached": 0,
+        "new": 0
+      },
+      "usage_limit": null,
+      "waiting_messages": 0,
+      "workspace": "wsp_00000000000000000000000000000258"
     }
   ],
-  "seq": 1491
+  "seq": 1500
 }

@@ -744,6 +744,10 @@
     "get": "/v1/usage/limits"
   },
   {
+    "file": "full/code-hosts.json",
+    "get": "/v1/code-hosts"
+  },
+  {
     "file": "full/approvals.json",
     "get": "/v1/approvals"
   },

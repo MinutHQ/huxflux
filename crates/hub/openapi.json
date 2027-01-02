@@ -1741,8 +1741,8 @@
         "tags": [
           "agents"
         ],
-        "summary": "Choose what the hub does by itself when a chat is done. What you leave out is turned off.",
-        "operationId": "change_archiving",
+        "summary": "Choose all that the hub does by itself when a chat is done. What you leave out is turned off.",
+        "operationId": "replace_archiving",
         "requestBody": {
           "content": {
             "application/json": {
@@ -1765,6 +1765,26 @@
               }
             }
           }
+        }
+      },
+      "patch": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Change a part of what the hub does by itself when a chat is done. What you leave out stays as it is, also if another\napp changes it at the same moment.",
+        "operationId": "change_archiving",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ArchivingChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {}
         }
       }
     },
@@ -3638,7 +3658,7 @@
         "tags": [
           "pulls"
         ],
-        "summary": "Ask a code host again now, such as after the user signed in there. `code_host.changed` comes at once, without\n`waits_until_ms`, and again with the result. Fails with `host_asked_to_wait` while the host refuses more requests.",
+        "summary": "Ask a code host again now, such as after the user signed in there. `code_host.changed` comes at once with\n`is_checking`, and again with the result. Without a known repository, nothing is asked. Fails with `host_asked_to_wait` while the host refuses more requests.",
         "operationId": "check_host",
         "parameters": [
           {
@@ -4858,6 +4878,85 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Snapshot_Vec_Kind"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/lines": {
+      "get": {
+        "tags": [
+          "workbench"
+        ],
+        "summary": "List the lines of a repository that isn't added yet, to choose its `base` while adding it.",
+        "description": "Fails with `folder_missing`, `folder_closed` or `repository_unreachable`.",
+        "operationId": "lines_before",
+        "parameters": [
+          {
+            "name": "machine",
+            "in": "query",
+            "description": "Who to ask. Needed for a folder. Without one, any machine that is connected.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          },
+          {
+            "name": "url",
+            "in": "query",
+            "description": "The address of the repository.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "folder",
+            "in": "query",
+            "description": "The full path of a copy on that machine. It is used instead of the address if it exists.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "text",
+            "in": "query",
+            "description": "What the name has to contain.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "At most 500, and 100 without it.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LineList"
                 }
               }
             }
@@ -11555,9 +11654,14 @@
       "AddedRepository": {
         "type": "object",
         "required": [
-          "id"
+          "id",
+          "came_back"
         ],
         "properties": {
+          "came_back": {
+            "type": "boolean",
+            "description": "It was removed before. Its settings are back, and the chats that were archived with it."
+          },
           "folder_unchecked": {
             "type": [
               "string",
@@ -12845,6 +12949,24 @@
             "type": "boolean",
             "description": "When a chat is archived, stop what its agent, its scripts and its closed terminals left running. Open terminals\nstay.",
             "default": false
+          }
+        }
+      },
+      "ArchivingChange": {
+        "type": "object",
+        "description": "What you leave out stays as it is.",
+        "properties": {
+          "archive_merged": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "stop_programs": {
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         }
       },
@@ -15121,9 +15243,14 @@
           {
             "type": "object",
             "required": [
+              "is_checking",
               "repositories"
             ],
             "properties": {
+              "is_checking": {
+                "type": "boolean",
+                "description": "The user asked for a check, and the host hasn't answered yet."
+              },
               "problem": {
                 "oneOf": [
                   {
@@ -15180,7 +15307,14 @@
           "data": {
             "type": "object",
             "description": "The hub can't read from this service as usual, or can again.",
+            "required": [
+              "is_checking"
+            ],
             "properties": {
+              "is_checking": {
+                "type": "boolean",
+                "description": "The user asked for a check, and the host hasn't answered yet."
+              },
               "problem": {
                 "oneOf": [
                   {
@@ -21939,6 +22073,13 @@
           "name"
         ],
         "properties": {
+          "base": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Where new work starts, such as `develop` or `upstream/main`. Without one, it is the main line, or what a\nrepository that comes back had."
+          },
           "folder": {
             "oneOf": [
               {
@@ -30998,9 +31139,14 @@
                 {
                   "type": "object",
                   "required": [
+                    "is_checking",
                     "repositories"
                   ],
                   "properties": {
+                    "is_checking": {
+                      "type": "boolean",
+                      "description": "The user asked for a check, and the host hasn't answered yet."
+                    },
                     "problem": {
                       "oneOf": [
                         {

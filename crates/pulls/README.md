@@ -21,7 +21,7 @@ Pull requests, reviews and checks, for any code host.
 | `pass_on_news` | Tells an agent what was held back |
 | `refresh_pull` | Reads one now, for when the user opens it |
 | `pull`, `pulls`, `pulls_of`, `pulls_in_project` | Reads, open ones first |
-| `check_code_host` | The user wants to know now whether a host works again, instead of after up to half an hour |
+| `check_code_host` | The user wants to know now whether a host works again, instead of after up to half an hour. It doesn't wait for the background's share either. `is_checking` stays true until the host has answered |
 | `signed_out` | Code hosts that the user must sign in to first |
 
 **Events:** `pull.changed`, `pull.read`, `pull.linked`, `pull.unlinked` and `pull.asked` about `pull:<id>`, `code_host.changed` about `code-host:<id>`, and `pull_news.changed` about `pull-news`.

@@ -114,6 +114,15 @@ For what there is to choose, ask `GET /v1/harness-settings?harness=&machine=`. I
 
 To let the user choose where the work starts, list the branches with `GET /v1/repositories/{id}/lines`, and send the chosen one as `base`. For a repository that isn't added yet, `GET /v1/lines?machine=&folder=` or `?url=` lists them, and `POST /v1/repositories` takes the `base` too.
 
+## Know the computer that your app runs on
+
+The hub can be on another computer than your app. So to say "This Mac", or to open a folder in an editor, look for the machine that is the same computer. Each one in `/v1/machines` has a `computer`, such as `spl_…:9f86…`: a salt, and a hash that only the same computer can make.
+
+- **With the SDK,** ask `Sdk::is_this_computer` for each machine.
+- **Without it,** take the text before the last colon as salt, and the system's ID for the computer: `/etc/machine-id` on Linux, and `IOPlatformUUID` of `ioreg -rd1 -c IOPlatformExpertDevice` on a Mac, in lower case. Put `huxflux computer`, the salt and the ID on three lines without one at the end. Their SHA-256 in hexadecimal is the text after the colon.
+- **It is missing** if the system has no ID. A web page or a phone can't find out. Don't guess from the name, or from the address of the hub.
+- **Before you open a folder,** see if it is there. Another account on the same computer may not be allowed to read it.
+
 ## Import chats from a terminal
 
 The user may have chats that a coding agent saved on a machine before this hub was there. `GET /v1/machines/{id}/chats` lists them, and `POST /v1/import/chats` takes the ones that the user picks:

@@ -29,6 +29,9 @@ pub struct Hello {
     pub newest_event: u64,
     #[serde(default)]
     pub capabilities: Vec<String>,
+    /// Lets an app see that it runs on the same computer. Missing if the system has no ID for it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub computer: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

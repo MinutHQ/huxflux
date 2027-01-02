@@ -25,6 +25,9 @@ pub(crate) struct Recording {
     pub(crate) story_ends_ms: i64,
 }
 
+/// Apps that show the example don't run on the computer that recorded it.
+const NO_COMPUTER: &str = "example:0000000000000000000000000000000000000000000000000000000000000000";
+
 impl Recording {
     pub(crate) fn write(&self, story: &Story<'_>, to: &Path) -> anyhow::Result<()> {
         let mut files = BTreeMap::new();
@@ -71,7 +74,9 @@ impl Recording {
                     // What lies ahead, such as when a limit resets, stays as many hours away.
                     let ahead_ms = value.as_i64().unwrap_or_default() - self.recorded_after_ms;
                     let ahead_ms = (ahead_ms + HOUR_MS / 2).div_euclid(HOUR_MS) * HOUR_MS;
-                    let value = if is_real && !is_far {
+                    let value = if name == "computer" {
+                        NO_COMPUTER.into()
+                    } else if is_real && !is_far {
                         (self.story_ends_ms + ahead_ms).into()
                     } else {
                         self.fixed(value)

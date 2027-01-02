@@ -96,6 +96,7 @@ pub(crate) const FEATURES: &[&str] = &[
 
 /// These run outside the hub and must never pull in its code.
 const RUNNER_SIDE: &[(&str, &[&str])] = &[
+    ("computer", &[]),
     // It passes on what it can't read, so there is nothing about the hub that it could need.
     ("relay", &["kernel"]),
     // It passes on what it can't read too, and hubs reach it only through a standard.
@@ -106,7 +107,7 @@ const RUNNER_SIDE: &[(&str, &[&str])] = &[
     ("merging", &["kernel", "documents"]),
     // It runs in an app, and knows the hub only by its API.
     ("viewer", &["kernel", "tunnel"]),
-    ("sdk", &["kernel", "tunnel", "viewer"]),
+    ("sdk", &["kernel", "computer", "tunnel", "viewer"]),
     ("bindings", &["sdk"]),
     // It runs in an agent's shell, so it may not know anything that belongs to the user.
     ("hux", &[]),
@@ -123,6 +124,7 @@ const RUNNER_SIDE: &[(&str, &[&str])] = &[
         "runner",
         &[
             "kernel",
+            "computer",
             "protocol",
             "blackbox",
             "vcs",

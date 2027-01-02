@@ -22,6 +22,7 @@ base64.workspace = true
 futures-util.workspace = true
 huxflux-blackbox.workspace = true
 huxflux-chrome.workspace = true
+huxflux-computer.workspace = true
 huxflux-git.workspace = true
 huxflux-harness.workspace = true
 huxflux-hux.workspace = true

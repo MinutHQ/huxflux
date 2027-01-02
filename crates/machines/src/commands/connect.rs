@@ -22,7 +22,7 @@ pub(crate) fn connect(tx: &mut Tx<'_>, machine: MachineId, hello: &Hello) -> Res
     let connection = link.connection + 1;
     let now = tx.now();
     let link = Link { connected: true, connection, spool: Some(hello.spool), last_event: resume.last_event };
-    machines_store::save_connected(tx.connection(), machine, &link, &hello.version, now)?;
+    machines_store::save_connected(tx.connection(), machine, &link, hello, now)?;
     tx.publish(NewEvent::new(
         format!("machine:{machine}"),
         None,

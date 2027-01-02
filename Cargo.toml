@@ -66,6 +66,7 @@ huxflux-updates = { path = "crates/updates" }
 huxflux-usage = { path = "crates/usage" }
 huxflux-viewer = { path = "crates/viewer" }
 huxflux-vcs = { path = "crates/vcs" }
+huxflux-computer = { path = "crates/computer" }
 huxflux-watcher = { path = "crates/watcher" }
 huxflux-web = { path = "crates/web" }
 huxflux-workbench = { path = "crates/workbench" }

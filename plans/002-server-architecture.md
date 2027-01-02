@@ -77,6 +77,7 @@ crates/
   git/               Git, following that standard
   documents/         Merges what several people change in one document. Knows no hub, people or files.
   live/              Shows a screen to clients and says who controls it: browsers now, simulators later
+  computer/          Lets an app see which machine is the computer it runs on
   watcher/           Says which files changed. Knows nothing about version control.
   harness/           Runs coding agents over ACP. Which ones there are is data. Used by the runner.
   sandbox/           Limits what a program can reach. See 008.

@@ -44,7 +44,7 @@ jobs:
               echo "$1=true" >> "$GITHUB_OUTPUT"
             fi
           }
-          apps='sdk|bindings|viewer|tunnel|example'
+          apps='sdk|bindings|viewer|tunnel|computer|example'
           uses kotlin "$apps"
           uses mac "$apps|sandbox|pages|processes|watcher|runner|harness|hux|store|git|vcs|testkit|cli|previews|workbench"
 

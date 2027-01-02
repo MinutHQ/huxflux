@@ -1,9 +1,20 @@
 use std::sync::Arc;
 
+use huxflux_computer::Computer;
 use huxflux_sdk::{HubState, Keys, Problem, Result, Sdk};
 use serde_json::json;
 
 use crate::support::{ScriptedHub, app, keys, quick, until};
+
+#[tokio::test]
+async fn the_app_knows_the_machine_that_it_runs_on() {
+    let (hub, folder) = (ScriptedHub::start().await, tempfile::tempdir().unwrap());
+    let (sdk, _this) = app(folder.path(), &keys(), &hub.url()).await;
+    if let Some(computer) = Computer::this() {
+        assert!(sdk.is_this_computer(computer.mark("any salt")).await);
+    }
+    assert!(!sdk.is_this_computer("salt:hash".into()).await, "another one");
+}
 
 #[tokio::test]
 async fn the_app_learns_what_the_user_has_to_do() {

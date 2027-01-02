@@ -101,4 +101,9 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         version: 8,
         sql: include_str!("../migrations/0008_browser_warning.sql"),
     },
+    huxflux_store::Migration {
+        feature: "machines",
+        version: 9,
+        sql: include_str!("../migrations/0009_computer.sql"),
+    },
 ];

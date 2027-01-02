@@ -149,7 +149,14 @@ impl Link {
 }
 
 pub(crate) fn hello(spool: SpoolId, newest_event: u64) -> Hello {
-    Hello { protocol: PROTOCOL_VERSION, version: "1.2.3".into(), spool, newest_event, capabilities: vec![] }
+    Hello {
+        protocol: PROTOCOL_VERSION,
+        version: "1.2.3".into(),
+        spool,
+        newest_event,
+        capabilities: vec![],
+        computer: Some("salt:hash".into()),
+    }
 }
 
 pub(crate) fn event(seq: u64, kind: &str) -> RunnerMessage {

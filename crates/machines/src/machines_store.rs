@@ -1,5 +1,5 @@
 use huxflux_kernel::{CommandId, MachineId, Result, SpoolId};
-use huxflux_protocol::{AccessWay, KnownHarness, RunnerCommand};
+use huxflux_protocol::{AccessWay, Hello, KnownHarness, RunnerCommand};
 use jiff::Timestamp;
 use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
 
@@ -24,6 +24,7 @@ fn machine(row: &Row<'_>) -> rusqlite::Result<Machine> {
         asleep: row.get("asleep")?,
         last_seen_at_ms: row.get("last_seen_at_ms")?,
         version: row.get("version")?,
+        computer: row.get("computer")?,
         harnesses: serde_json::from_str(&row.get::<_, String>("harnesses")?).map_err(broken)?,
         access: serde_json::from_str(&row.get::<_, String>("access")?).map_err(broken)?,
     })
@@ -171,13 +172,13 @@ pub(crate) fn save_connected(
     connection: &Connection,
     id: MachineId,
     link: &Link,
-    version: &str,
+    hello: &Hello,
     now: Timestamp,
 ) -> Result<()> {
     // A runner with new storage has forgotten what it was offered, and an older version couldn't use it.
     connection.execute(
         "UPDATE machines SET connected = ?2, connection = ?3, spool = ?4, last_event = ?5, version = ?6,
-         last_seen_at_ms = ?7,
+         last_seen_at_ms = ?7, computer = ?8,
          offered = CASE WHEN offered = '[]' OR (spool IS ?4 AND version IS ?6) THEN offered ELSE '' END
          WHERE id = ?1",
         params![
@@ -186,8 +187,9 @@ pub(crate) fn save_connected(
             link.connection,
             link.spool.map(|spool| spool.to_string()),
             link.last_event,
-            version,
-            now.as_millisecond()
+            hello.version,
+            now.as_millisecond(),
+            hello.computer
         ],
     )?;
     Ok(())

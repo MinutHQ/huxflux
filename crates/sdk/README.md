@@ -20,6 +20,7 @@ What every app needs to talk to a hub: the Mac, iOS and Android apps [through Sw
 | `Hub::localhost` | [Ports of a workspace at `localhost`](../viewer/README.md#the-same-ports-as-in-the-workspace) of this device, at home or through the relay |
 | `Hub::edit`, `unsent_edits`, `forget_edit` | Connects the editor of an artifact, and keeps what it couldn't send. See [below](#editing-artifacts) |
 | `Sdk::sign_in` | For a relay that asks who the user is |
+| `Sdk::is_this_computer` | Whether a machine is the computer that the app runs on. For "This Mac", or to open a folder in an editor |
 | `Sdk::network_changed`, `set_active` | What only the system can tell the app. Call both |
 | `Sdk::end` | Saves everything and frees the folder, even if the app still has a `Hub` |
 | `Keys` | The app's part: one secret in the system's keychain |

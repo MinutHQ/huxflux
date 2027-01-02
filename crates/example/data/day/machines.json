@@ -18,6 +18,7 @@
         }
       ],
       "asleep": false,
+      "computer": "example:0000000000000000000000000000000000000000000000000000000000000000",
       "connected": true,
       "harnesses": [
         {

@@ -14,6 +14,7 @@ async fn the_hub_shows_the_machine_as_connected() {
     let saved = hub.machine().await;
     assert!(saved.connected);
     assert_eq!(saved.version.as_deref(), Some("1.2.3"));
+    assert_eq!(saved.computer.as_deref(), Some("salt:hash"));
 }
 
 #[tokio::test]

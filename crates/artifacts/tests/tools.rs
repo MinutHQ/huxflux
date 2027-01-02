@@ -40,6 +40,7 @@ async fn player(hub: &Hub, project: Option<ProjectId>) -> Player {
         spool: SpoolId::generate(),
         newest_event: 0,
         capabilities: vec![],
+        computer: None,
     };
     say.send(RunnerMessage::Hello(hello)).await.unwrap();
     assert!(matches!(hear.recv().await, Some(HubMessage::Welcome { .. })));

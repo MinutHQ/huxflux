@@ -21097,6 +21097,13 @@
             "type": "boolean",
             "description": "The hub stopped it because nothing happened there. Whatever needs it wakes it."
           },
+          "computer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Tells an app whether it runs on this computer, and nobody else which one it is. Missing if the machine has never\nconnected or its system doesn't say it. The guide has how to compare it."
+          },
           "connected": {
             "type": "boolean"
           },
@@ -33944,6 +33951,13 @@
                 "asleep": {
                   "type": "boolean",
                   "description": "The hub stopped it because nothing happened there. Whatever needs it wakes it."
+                },
+                "computer": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Tells an app whether it runs on this computer, and nobody else which one it is. Missing if the machine has never\nconnected or its system doesn't say it. The guide has how to compare it."
                 },
                 "connected": {
                   "type": "boolean"

@@ -68,6 +68,12 @@ impl Sdk {
         self.0.network_changed();
     }
 
+    /// Whether the app runs on the computer of a machine, by what its `computer` says in `/v1/machines`. The hub itself
+    /// can be somewhere else. Never true on a phone.
+    pub async fn is_this_computer(&self, computer: String) -> bool {
+        self.0.is_this_computer(computer).await
+    }
+
     /// Whether the user sees the app.
     pub fn set_active(&self, is_active: bool) {
         self.0.set_active(is_active);

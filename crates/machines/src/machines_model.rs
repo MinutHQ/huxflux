@@ -13,6 +13,9 @@ pub struct Machine {
     /// Unix time in milliseconds. Missing until it connects for the first time.
     pub last_seen_at_ms: Option<i64>,
     pub version: Option<String>,
+    /// Tells an app whether it runs on this computer, and nobody else which one it is. Missing if the machine has never
+    /// connected or its system doesn't say it. The guide has how to compare it.
+    pub computer: Option<String>,
     /// The coding agents it knows, as it last reported them.
     pub harnesses: Vec<KnownHarness>,
     /// Where agents on it run and how much they can access there, and what is missing for what doesn't work.
@@ -62,6 +65,7 @@ mod tests {
             spool,
             newest_event,
             capabilities: vec![],
+            computer: None,
         }
     }
 

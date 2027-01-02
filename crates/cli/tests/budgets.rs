@@ -52,6 +52,7 @@ impl Machine {
             spool: SpoolId::generate(),
             newest_event: 0,
             capabilities: vec![],
+            computer: None,
         };
         machine.send(&RunnerMessage::Hello(hello)).await;
         machine

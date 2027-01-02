@@ -1,5 +1,6 @@
 use std::{collections::VecDeque, time::Duration};
 
+use huxflux_computer::Computer;
 use huxflux_kernel::Result;
 use huxflux_protocol::{
     Failure, Hello, HubMessage, LiveAnswer, LiveQuestion, PROTOCOL_VERSION, READ_STREAM, RunnerEvent,
@@ -109,12 +110,14 @@ impl Runner {
     pub async fn serve(&self, channel: Channel, timing: Timing) -> Result<Ended> {
         let Channel { mut incoming, outgoing } = channel;
         let mut newest = self.buffer().newest();
+        let computer = tokio::task::spawn_blocking(Computer::this).await.ok().flatten();
         let hello = Hello {
             protocol: PROTOCOL_VERSION,
             version: self.version().into(),
             spool: self.buffer().id(),
             newest_event: *newest.borrow(),
             capabilities: Vec::new(),
+            computer: computer.map(|computer| computer.mark(&self.buffer().id().to_string())),
         };
         if outgoing.send(RunnerMessage::Hello(hello)).await.is_err() {
             return Ok(Ended::Closed);

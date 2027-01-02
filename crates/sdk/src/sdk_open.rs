@@ -7,6 +7,7 @@ use std::{
     time::Duration,
 };
 
+use huxflux_computer::Computer;
 use huxflux_tunnel::{App, Identity, Link, sign_in};
 use tokio::sync::watch;
 use url::Url;
@@ -92,6 +93,14 @@ impl Sdk {
 
     fn with(&self, core: Arc<Core>) -> Hub {
         Hub { core, sdk: Arc::clone(&self.inner), threads: Arc::clone(&self.threads) }
+    }
+
+    /// Whether the app runs on the computer of a machine, by what its `computer` says in `/v1/machines`. The hub itself
+    /// can be somewhere else. Never true on a phone.
+    pub async fn is_this_computer(&self, computer: String) -> bool {
+        let look = move || Ok(Computer::this().is_some_and(|this| this.made(&computer)));
+        let found = self.inner.work.run(blocking(look));
+        found.await.unwrap_or(false)
     }
 
     pub fn hubs(&self) -> Vec<Hub> {

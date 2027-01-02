@@ -23,6 +23,7 @@ bytes = "1"
 fastrand.workspace = true
 futures-util.workspace = true
 http-body-util.workspace = true
+huxflux-computer.workspace = true
 huxflux-kernel.workspace = true
 huxflux-tunnel.workspace = true
 huxflux-viewer.workspace = true

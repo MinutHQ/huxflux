@@ -1553,6 +1553,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "huxflux-computer"
+version = "0.0.0"
+dependencies = [
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "huxflux-connections"
 version = "0.0.0"
 dependencies = [
@@ -2537,6 +2544,7 @@ dependencies = [
  "huxflux-artifacts",
  "huxflux-blackbox",
  "huxflux-chrome",
+ "huxflux-computer",
  "huxflux-files",
  "huxflux-git",
  "huxflux-harness",
@@ -2638,6 +2646,7 @@ dependencies = [
  "fastrand",
  "futures-util",
  "http-body-util",
+ "huxflux-computer",
  "huxflux-kernel",
  "huxflux-tunnel",
  "huxflux-viewer",

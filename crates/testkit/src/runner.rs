@@ -70,6 +70,7 @@ impl Runner {
             spool: self.spool,
             newest_event: self.newest,
             capabilities: vec![],
+            computer: None,
         };
         self.link.sender.send(RunnerMessage::Hello(hello)).await.unwrap();
         assert!(matches!(self.hear().await, HubMessage::Welcome { .. }));

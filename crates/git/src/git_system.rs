@@ -6,7 +6,7 @@ use std::{
 use async_trait::async_trait;
 use huxflux_kernel::{Error, Result};
 use huxflux_vcs::{
-    AgentAccess, Beginning, Capability, Change, CurrentLine, Description, Merge, Merged, Moment,
+    AgentAccess, Beginning, Capability, Change, CurrentLine, Description, Home, Merge, Merged, Moment,
     NewWorkspace, Published, RepositoryLine, Revision, State, Unsaved, UpdateWith, UpdatedWork,
     VersionControl, Workspace,
 };
@@ -18,6 +18,7 @@ use crate::{
     git_changes::changes,
     git_checks::checks,
     git_command::{LOCAL, NETWORK, ask, git},
+    git_home::home,
     git_ignored::{change_files, files, ignored},
     git_line::{current_line, line_files},
     git_merge::merge,
@@ -268,6 +269,10 @@ impl VersionControl for Git {
 
     async fn lines_at(&self, url: &str, anywhere: &Path) -> Result<Vec<RepositoryLine>> {
         branches_at(url, anywhere).await
+    }
+
+    async fn home(&self, folder: &Path) -> Result<Option<Home>> {
+        home(folder).await
     }
 
     async fn change_files(&self, workspace: &Workspace) -> Result<Vec<PathBuf>> {

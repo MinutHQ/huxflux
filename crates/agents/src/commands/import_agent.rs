@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use huxflux_kernel::{Account, AgentId, Result, check_name};
+use huxflux_kernel::{AgentId, Result, check_name};
 use huxflux_policy::Caller;
 use huxflux_store::Tx;
 use huxflux_workspaces::{EarlierWork, adopt_workspace, plan_workspace};
@@ -34,7 +34,7 @@ pub fn import_agent(tx: &mut Tx<'_>, caller: Caller, earlier: EarlierAgent) -> R
         name,
         name_source: NameSource::User,
         harness: earlier.harness,
-        account: Account::First,
+        account: earlier.account,
         machine: earlier.machine,
         workspace,
         started_by: earlier.started_by,

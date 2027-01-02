@@ -5057,6 +5057,66 @@
         }
       }
     },
+    "/v1/import/chats": {
+      "get": {
+        "tags": [
+          "import"
+        ],
+        "summary": "List the chats that the user picked to import, the newest first.",
+        "operationId": "imported",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_ImportedChat"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "import"
+        ],
+        "summary": "Import chats from the list of a machine, in the background. Each becomes an agent that goes on with the user's next\nmessage, and `import.chat_changed` tells about it. None is imported twice, unless its agent was deleted.",
+        "operationId": "pick",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatsToImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/import/preview": {
       "get": {
         "tags": [
@@ -5689,6 +5749,73 @@
         ],
         "responses": {
           "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/machines/{id}/chats": {
+      "get": {
+        "tags": [
+          "import"
+        ],
+        "summary": "List the chats that a coding agent has saved on a machine, except those of this hub. Fails with `not_supported` if it\ncan't list them, and with `sign_in_required` if it wants a login first.",
+        "operationId": "saved",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          },
+          {
+            "name": "harness",
+            "in": "query",
+            "description": "The harness that has them, such as `claude` or `codex`.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "account",
+            "in": "query",
+            "description": "Without one, the login that is there already.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "`next` of the page before.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_SavedChats"
+                }
+              }
+            }
+          },
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -15307,6 +15434,51 @@
           }
         }
       },
+      "ChatRepository": {
+        "type": "object",
+        "description": "The repository of the folder that a chat was in, as it is now.",
+        "required": [
+          "folder",
+          "is_main_line",
+          "is_top"
+        ],
+        "properties": {
+          "folder": {
+            "type": "string",
+            "description": "Its own folder, also if the chat was in a worktree or further inside."
+          },
+          "is_main_line": {
+            "type": "boolean",
+            "description": "That is the one where new work starts anyway."
+          },
+          "is_top": {
+            "type": "boolean",
+            "description": "The chat was at the top of the repository or of a worktree, and not further inside."
+          },
+          "line": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Such as the branch that is checked out where the chat was."
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Without a password."
+          }
+        }
+      },
+      "ChatState": {
+        "type": "string",
+        "enum": [
+          "waiting",
+          "done",
+          "failed"
+        ]
+      },
       "ChatTurn": {
         "type": "object",
         "description": "One turn of a chat: the agent works until it is done, or needs a new message.",
@@ -15357,6 +15529,32 @@
           },
           "state": {
             "$ref": "#/components/schemas/TurnState"
+          }
+        }
+      },
+      "ChatsToImport": {
+        "type": "object",
+        "required": [
+          "machine",
+          "harness",
+          "chats"
+        ],
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/Account"
+          },
+          "chats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PickedChat"
+            },
+            "description": "Up to 200. Those that are here already or wait for their turn are left as they are."
+          },
+          "harness": {
+            "type": "string"
+          },
+          "machine": {
+            "$ref": "#/components/schemas/MachineId"
           }
         }
       },
@@ -18841,7 +19039,7 @@
       },
       "ImportChangedEvent": {
         "type": "object",
-        "description": "It began, got further or ended.",
+        "description": "The one from the earlier version began, got further or ended.",
         "required": [
           "data",
           "type"
@@ -18851,7 +19049,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Import",
-                "description": "It began, got further or ended."
+                "description": "The one from the earlier version began, got further or ended."
               },
               {
                 "type": "null"
@@ -18862,6 +19060,26 @@
             "type": "string",
             "enum": [
               "import.changed"
+            ]
+          }
+        }
+      },
+      "ImportChatChangedEvent": {
+        "type": "object",
+        "description": "The user picked this chat, or it is here now, or it failed.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/ImportedChat",
+            "description": "The user picked this chat, or it is here now, or it failed."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "import.chat_changed"
             ]
           }
         }
@@ -18931,6 +19149,67 @@
           "done",
           "failed"
         ]
+      },
+      "ImportedChat": {
+        "type": "object",
+        "description": "A chat that the user picked.",
+        "required": [
+          "machine",
+          "harness",
+          "account",
+          "session",
+          "folder",
+          "state",
+          "asked_at_ms"
+        ],
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/Account"
+          },
+          "agent": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentId",
+                "description": "Missing until it is done. It can be deleted by now."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "asked_at_ms": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "harness": {
+            "type": "string"
+          },
+          "machine": {
+            "$ref": "#/components/schemas/MachineId"
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it failed."
+          },
+          "session": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ChatState"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
       },
       "InUse": {
         "type": "object",
@@ -19398,6 +19677,9 @@
             "$ref": "#/components/schemas/ImportChangedEvent"
           },
           {
+            "$ref": "#/components/schemas/ImportChatChangedEvent"
+          },
+          {
             "$ref": "#/components/schemas/LocalhostClosedEvent"
           },
           {
@@ -19792,6 +20074,7 @@
             "grant.recorded": "#/components/schemas/GrantRecordedEvent",
             "grant.revoked": "#/components/schemas/GrantRevokedEvent",
             "import.changed": "#/components/schemas/ImportChangedEvent",
+            "import.chat_changed": "#/components/schemas/ImportChatChangedEvent",
             "localhost.closed": "#/components/schemas/LocalhostClosedEvent",
             "localhost.opened": "#/components/schemas/LocalhostOpenedEvent",
             "machine.access_changed": "#/components/schemas/MachineAccessChangedEvent",
@@ -24435,6 +24718,39 @@
           }
         }
       },
+      "PickedChat": {
+        "type": "object",
+        "description": "One from the list, with the values that it has there.",
+        "required": [
+          "session",
+          "folder"
+        ],
+        "properties": {
+          "changed_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "folder": {
+            "type": "string"
+          },
+          "session": {
+            "type": "string"
+          },
+          "stay": {
+            "type": "boolean",
+            "description": "Go on in its own folder, if that is still possible when it is imported. Otherwise it gets a new folder and a new\nbranch with its next message, and its agent is told everything that was said."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "Picture": {
         "type": "object",
         "required": [
@@ -28649,6 +28965,102 @@
           }
         }
       },
+      "SavedChat": {
+        "type": "object",
+        "description": "A chat that a harness has saved on a machine.",
+        "required": [
+          "session",
+          "folder",
+          "has_folder",
+          "can_stay"
+        ],
+        "properties": {
+          "agent": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AgentId",
+                "description": "The chat is here already, as this agent."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_stay": {
+            "type": "boolean",
+            "description": "It can go on in its own folder with everything that the harness knows of it."
+          },
+          "changed_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "folder": {
+            "type": "string",
+            "description": "Where the agent worked."
+          },
+          "has_folder": {
+            "type": "boolean"
+          },
+          "repository": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ChatRepository",
+                "description": "Missing if the folder is gone or has no repository."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repository_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RepositoryId",
+                "description": "That repository, if this hub has it. Otherwise it is added together with the chat."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session": {
+            "type": "string",
+            "description": "The harness's own name for it."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "What the harness calls it, often the first words of the user."
+          }
+        }
+      },
+      "SavedChats": {
+        "type": "object",
+        "required": [
+          "chats"
+        ],
+        "properties": {
+          "chats": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SavedChat"
+            },
+            "description": "In the order of the harness, usually the newest first."
+          },
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass it as `after` to get more. Missing at the end."
+          }
+        }
+      },
       "SavedCopy": {
         "type": "object",
         "required": [
@@ -31546,6 +31958,44 @@
           }
         }
       },
+      "Snapshot_SavedChats": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "chats"
+            ],
+            "properties": {
+              "chats": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SavedChat"
+                },
+                "description": "In the order of the harness, usually the newest first."
+              },
+              "next": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Pass it as `after` to get more. Missing at the end."
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Settings": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -33005,6 +33455,86 @@
                   }
                 }
               ]
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_Vec_ImportedChat": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A chat that the user picked.",
+              "required": [
+                "machine",
+                "harness",
+                "account",
+                "session",
+                "folder",
+                "state",
+                "asked_at_ms"
+              ],
+              "properties": {
+                "account": {
+                  "$ref": "#/components/schemas/Account"
+                },
+                "agent": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AgentId",
+                      "description": "Missing until it is done. It can be deleted by now."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "asked_at_ms": {
+                  "type": "integer",
+                  "format": "int64"
+                },
+                "folder": {
+                  "type": "string"
+                },
+                "harness": {
+                  "type": "string"
+                },
+                "machine": {
+                  "$ref": "#/components/schemas/MachineId"
+                },
+                "problem": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Why it failed."
+                },
+                "session": {
+                  "type": "string"
+                },
+                "state": {
+                  "$ref": "#/components/schemas/ChatState"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
             }
           },
           "seq": {

@@ -1,8 +1,13 @@
 # importer
 
-Moves what matters from the earlier version of Huxflux to this hub, once. The earlier one is `apps/server`: a Node program with its data in `~/huxflux`, or where `HUXFLUX_DIR` says.
+Moves work from elsewhere to this hub:
 
-**Owns:** which earlier things were imported and what they are here, and the last import. Tables start with `importer`.
+- [Chats that the user had with a coding agent](#chats-from-a-coding-agent), such as in a terminal
+- What matters from the earlier version of Huxflux, once
+
+The earlier version is `apps/server`: a Node program with its data in `~/huxflux`, or where `HUXFLUX_DIR` says.
+
+**Owns:** which earlier things were imported and what they are here, the last import, and the chats that the user picked. Tables start with `importer`.
 
 **Public surface**
 
@@ -13,9 +18,25 @@ Moves what matters from the earlier version of Huxflux to this hub, once. The ea
 | `import` | The last import, and how far it is |
 | `ImporterService` | Does the work in the background |
 | `Copies`, `Ports` | Where the database is copied to, and where the earlier version could answer |
-| `routes` | `GET /v1/import/preview`, and `GET` and `POST /v1/import` |
+| `saved_chats` | The chats that a coding agent has on a machine |
+| `import_chats`, `imported_chats` | Imports the ones that the user picked, and how far that is |
+| `ChatsService` | Does that in the background |
+| `routes` | `GET /v1/import/preview`, `GET` and `POST /v1/import`, `GET /v1/machines/{id}/chats`, and `GET` and `POST /v1/import/chats` |
 
-**Events:** `import.changed`, about `import`, when one starts and ends, and at each percent.
+**Events:** `import.changed`, about `import`, when one starts and ends, and at each percent. `import.chat_changed`, about `import`, when the user picks a chat, and when it is here or failed.
+
+## Chats from a coding agent
+
+The machine asks the coding agent for its own list, so this works for Claude, Codex and any other that can [list and repeat its chats](../harness/README.md#conversations-from-before). The user picks from that list. [The guide](../hub/GUIDE.md#import-chats-from-a-terminal) shows how a client does it.
+
+- **Importing only reads the original.** It can go on in the terminal, and what is said there later doesn't come here.
+- **Nothing is made twice.** The agent's own ID of a chat is saved in the same transaction as the worker. A chat of this hub, or one that came with the earlier version, counts as here already. Once the user deletes the worker, the chat can be imported again.
+- **By default, a chat gets a folder and a branch of its own** with the user's next message, and everything is handed over. The branch starts from the one that is checked out where the chat was, or from the newest main one. Changes that aren't committed stay there.
+- **With `stay`, it goes on in its own folder** with the coding agent's own session, which then also has what is said here. That needs the top folder of a repository or worktree that no other worker uses. If that changed since the user picked it, it gets its own folder.
+- **The repository is added if it isn't here.** It is known by its folder, or by its address in any form. A chat without a repository gets an empty folder.
+- **Chats wait for their machine,** and go on after a restart. One that fails says why and doesn't stop the others.
+- **All messages have the time of the chat's last change,** because no coding agent says when each was sent.
+- **Settings, skills and instructions need no import,** because workers here use those of the coding agent on that machine.
 
 ## What the earlier version saves
 

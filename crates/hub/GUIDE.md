@@ -105,6 +105,23 @@ For what there is to choose, ask `GET /v1/harness-settings?harness=&machine=`. I
 
 To let the user choose where the work starts, list the branches with `GET /v1/repositories/{id}/lines`, and send the chosen one as `base`. For a repository that isn't added yet, `GET /v1/lines?machine=&folder=` or `?url=` lists them, and `POST /v1/repositories` takes the `base` too.
 
+## Import chats from a terminal
+
+The user may have chats that a coding agent saved on a machine before this hub was there. `GET /v1/machines/{id}/chats` lists them, and `POST /v1/import/chats` takes the ones that the user picks:
+
+```sh
+CHATS=$(ask "$HUB/v1/machines/$MACHINE/chats?harness=scripted" | jq -c .data)
+jq -r '.chats[] | "\(.title)  \(.folder)"' <<< "$CHATS"
+ask "$HUB/v1/import/chats" --json "$(jq -c "{machine: \"$MACHINE\", harness: \"scripted\", chats: .chats[:1]}" <<< "$CHATS")"
+until ask "$HUB/v1/import/chats" | jq -e '.data[0].state == "done"'; do sleep 0.1; done
+```
+
+- **Ask for each coding agent** in `harnesses` of the machine that is `installed`, and for each account of it. `not_supported` means that it can't list its chats, so leave it out. After `sign_in_required`, show the message: the user has to sign in first.
+- **For more,** send `next` as `after`. Dates aren't in every list, and nobody knows when a single message was sent. All have the time of the chat's last change.
+- **Show those with an `agent` as imported,** and open that chat instead. Sending one again does nothing, unless the user deleted it here.
+- **Send a chat as it came from the list.** With `"stay": true`, it goes on in its own folder with all that the coding agent knows of it. Offer that only with `can_stay`. Otherwise, it gets a new folder and branch with the user's next message, and its agent is told what was said.
+- **It happens in the background.** `import.chat_changed`, about `import`, has the new state of one chat: `waiting`, `done` with its `agent`, or `failed` with a `problem` for the user. Send a failed one again to try again.
+
 ## Send a message, and not twice
 
 A lost connection doesn't tell whether the hub got the message. So give each command a key of its own, and send the same again with the same key:

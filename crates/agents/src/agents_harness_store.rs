@@ -57,6 +57,12 @@ pub(crate) fn session(connection: &Connection, agent: AgentId, seat: &Seat) -> R
     Ok(one(connection, sql, which, session_row)?.unwrap_or_default())
 }
 
+pub(crate) fn agent_with(connection: &Connection, harness: &str, session: &str) -> Result<Option<AgentId>> {
+    let sql = "SELECT s.agent FROM agents_sessions s JOIN agents a ON a.id = s.agent
+               WHERE s.harness = ?1 AND s.session = ?2 AND a.deleted_at_ms IS NULL ORDER BY s.agent LIMIT 1";
+    one(connection, sql, [harness, session], |row| id(row, "agent"))
+}
+
 pub(crate) fn save_session(
     connection: &Connection,
     agent: AgentId,

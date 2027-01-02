@@ -27,10 +27,19 @@ pub(crate) fn make(folder: &Path, name: &str) -> anyhow::Result<PathBuf> {
         &["add", "."],
         &["commit", "--quiet", "--message", "Start"],
     ] {
-        let done = Command::new("git").arg("-C").arg(&folder).args(arguments).output()?;
-        anyhow::ensure!(done.status.success(), "git: {}", String::from_utf8_lossy(&done.stderr));
+        run(&folder, arguments)?;
     }
     Ok(folder)
+}
+
+pub(crate) fn begin_branch(folder: &Path, name: &str) -> anyhow::Result<()> {
+    run(folder, &["checkout", "--quiet", "-b", name])
+}
+
+fn run(folder: &Path, arguments: &[&str]) -> anyhow::Result<()> {
+    let done = Command::new("git").arg("-C").arg(folder).args(arguments).output()?;
+    anyhow::ensure!(done.status.success(), "git: {}", String::from_utf8_lossy(&done.stderr));
+    Ok(())
 }
 
 fn files(name: &str) -> Vec<(&'static str, String)> {

@@ -15,6 +15,7 @@ mod fake_abilities;
 pub mod fake_agent;
 mod fake_hearing;
 mod fake_prompt;
+pub mod fake_saved;
 mod fake_tools;
 mod fake_work;
 mod hub;

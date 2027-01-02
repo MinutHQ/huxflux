@@ -20,7 +20,7 @@ use std::{
 
 use serde_json::{Value, json};
 
-use crate::{fake_abilities, fake_hearing, fake_prompt, fake_tools, fake_work};
+use crate::{fake_abilities, fake_hearing, fake_prompt, fake_saved, fake_tools, fake_work};
 
 pub use crate::fake_work::PACE;
 
@@ -125,7 +125,7 @@ impl Agent {
         Self::send(&json!({ "jsonrpc": "2.0", "id": id, "result": result }));
     }
 
-    fn fail(id: &Value, code: i64, message: &str) {
+    pub(crate) fn fail(id: &Value, code: i64, message: &str) {
         Self::send(&json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } }));
     }
 
@@ -157,11 +157,16 @@ impl Agent {
                 }
                 Self::reply(id, &fake_abilities::described(|quirk| self.has(quirk)));
             }
-            "session/new" if self.has("signed-out") => Self::fail(id, -32000, "Authentication required"),
+            "session/new" | "session/list" if self.has("signed-out") => {
+                Self::fail(id, -32000, "Authentication required");
+            }
             "session/fork" if self.has("forgets") => Self::fail(id, -32602, "No such cursor"),
             "session/new" | "session/fork" => {
                 Self::reply(id, &json!({ "sessionId": "ses-1", "configOptions": self.settings() }));
             }
+            "session/list" => fake_saved::list(id, params),
+            "_session/read" => fake_saved::read(id, params),
+            "session/load" if fake_saved::has(params) => fake_saved::read(id, params),
             "session/resume" | "session/load"
                 if params["sessionId"] != "ses-1" || self.has("loses-sessions") =>
             {

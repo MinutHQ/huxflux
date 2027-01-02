@@ -8,6 +8,7 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::{
     commands::start_import::start_import,
+    importer_chats_http,
     importer_model::{Import, NewImport, Preview},
     importer_preview,
     importer_running::Ports,
@@ -24,7 +25,10 @@ pub struct Copies {
 
 /// These need `require_client`.
 pub fn routes() -> OpenApiRouter<Web> {
-    OpenApiRouter::new().routes(routes!(get, start)).routes(routes!(preview))
+    OpenApiRouter::new()
+        .routes(routes!(get, start))
+        .routes(routes!(preview))
+        .merge(importer_chats_http::routes())
 }
 
 /// Get the last import from the earlier version of Huxflux, if there was one.

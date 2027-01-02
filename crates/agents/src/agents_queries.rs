@@ -8,7 +8,7 @@ use rusqlite::Connection;
 
 use crate::{
     agents_activity::activity,
-    agents_archive_store::is_archived,
+    agents_archive_store::{self, is_archived},
     agents_entries::{ChatTurn, Entry},
     agents_entry_store, agents_files_store,
     agents_handover::{self, MAX_HANDOVER},
@@ -44,6 +44,16 @@ pub fn agent(connection: &Connection, id: AgentId) -> Result<Agent> {
 
 pub fn agent_in(connection: &Connection, workspace: WorkspaceId) -> Result<Option<AgentId>> {
     Ok(agents_store::agent_in(connection, workspace)?.map(|agent| agent.id))
+}
+
+/// The one that goes on with this conversation of a harness. Without those that were deleted.
+pub fn agent_with_session(connection: &Connection, harness: &str, session: &str) -> Result<Option<AgentId>> {
+    agents_harness_store::agent_with(connection, harness, session)
+}
+
+/// Whether the user hasn't deleted it. It can be in the archive.
+pub fn is_kept(connection: &Connection, id: AgentId) -> Result<bool> {
+    agents_archive_store::is_kept(connection, id)
 }
 
 /// Whether it can still do anything. It ends with its workspace or its machine, and when the user archives it.

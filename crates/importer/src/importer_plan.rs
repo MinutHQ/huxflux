@@ -147,7 +147,7 @@ pub(crate) fn plan(
             line: agent.line.clone().filter(|_| repository.is_some_and(|repository| !repository.is_plain)),
             base: repository.and_then(|one| one.without_remote(agent.base.as_ref().or(one.base.as_ref()))),
             started_by: agent.started_by.as_ref().filter(was_there).cloned(),
-            session: agent.session.clone().filter(|_| is_known && stays),
+            session: agent.session.clone().filter(|_| is_known),
             pull: agent.pull.clone(),
             began_ms: agent.created_at_ms.or(agent.updated_at_ms).unwrap_or(0),
             name,
@@ -285,7 +285,7 @@ mod tests {
         assert_eq!(plan.agents[0].folder.as_deref(), Some("/trees/a"));
         assert_eq!(plan.agents.iter().map(|one| one.stays).collect::<Vec<_>>(), [true, false]);
         let sessions: Vec<_> = plan.agents.iter().map(|one| one.session.as_deref()).collect();
-        assert_eq!(sessions, [Some("s"), None], "a session is only of use in its own folder");
+        assert_eq!(sessions, [Some("s"); 2], "also of one that moves, because the harness still lists it");
         assert_eq!(plan.agents[1].line.as_deref(), Some("me/b"));
         assert_eq!(plan.agents[1].base.as_deref(), Some("main"));
         assert_eq!(plan.odd, []);

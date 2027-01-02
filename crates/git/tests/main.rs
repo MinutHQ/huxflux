@@ -5,6 +5,7 @@ mod branches;
 mod checks;
 mod earlier;
 mod git;
+mod home;
 mod merge;
 mod names;
 mod nested;

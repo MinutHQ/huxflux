@@ -1,4 +1,4 @@
-use crate::fake_agent::Agent;
+use crate::{fake_agent::Agent, fake_saved};
 use jiff::{Span, Timestamp, Unit};
 use serde_json::{Map, Value, json};
 
@@ -13,6 +13,9 @@ pub(crate) fn described(has: impl Fn(&str) -> bool) -> Value {
     if has("forks") {
         sessions.insert("fork".into(), json!({}));
     }
+    if fake_saved::any() {
+        sessions.insert("list".into(), json!({}));
+    }
     json!({
         "protocolVersion": if has("too-new") { 2 } else { 1 },
         "agentCapabilities": {
@@ -21,7 +24,10 @@ pub(crate) fn described(has: impl Fn(&str) -> bool) -> Value {
             "promptCapabilities": { "image": !has("blind") },
             "mcpCapabilities": { "http": !has("no-mcp") },
         },
-        "_meta": { "steering": { "supported": !has("no-steering") } },
+        "_meta": {
+            "steering": { "supported": !has("no-steering") },
+            "sessionRead": { "supported": fake_saved::any() && !has("no-read") },
+        },
     })
 }
 

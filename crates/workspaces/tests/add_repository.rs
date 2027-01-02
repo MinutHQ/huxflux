@@ -1,6 +1,8 @@
 use crate::support::{URL, an_agent, hub, repository};
 use huxflux_policy::Caller;
-use huxflux_workspaces::{NewRepository, add_repository, add_repository_in, hide_repository, repositories};
+use huxflux_workspaces::{
+    NewRepository, add_repository, add_repository_in, hide_repository, repositories, repository_like,
+};
 
 #[tokio::test]
 async fn the_user_adds_each_address_once() {
@@ -112,4 +114,26 @@ async fn a_password_in_an_address_is_refused_and_one_from_before_is_removed() {
     let (saved, events, others) = found.await.unwrap();
     let expected: Vec<_> = addresses.iter().map(|(_, url)| url.map(ToOwned::to_owned)).collect();
     assert_eq!((saved, events, others), (expected, 0, 1));
+}
+
+#[tokio::test]
+async fn a_clone_is_recognised_by_its_folder_or_any_form_of_its_address() {
+    let hub = hub();
+    let (machine, other) = (hub.pair().await, hub.pair().await);
+    let add = async |url: Option<&'static str>, folder: Option<&'static str>| {
+        let new =
+            NewRepository { name: "app", url, folder: folder.map(|folder| (machine, folder)), base: None };
+        hub.write(move |tx| add_repository_in(tx, Caller::User, new)).await.unwrap().id
+    };
+    let app = add(Some("https://example.com/me/app.git"), None).await;
+    let notes = add(None, Some("/home/me/notes")).await;
+    let like = async |url: Option<&'static str>, machine, folder: &'static str| {
+        hub.read(move |connection| repository_like(connection, url, (machine, folder))).await
+    };
+    assert_eq!(like(Some("git@example.com:me/app"), other, "/anywhere").await, Some(app));
+    assert_eq!(like(Some("git@example.com:me/else"), machine, "/home/me/notes").await, Some(notes));
+    assert_eq!(like(None, other, "/home/me/notes").await, None, "another computer");
+    assert_eq!(like(Some("/home/me/app"), machine, "/home/me/app").await, None);
+    hub.write(move |tx| hide_repository(tx, Caller::User, app)).await.unwrap();
+    assert_eq!(like(Some("https://example.com/me/app"), machine, "/x").await, None, "it was removed");
 }

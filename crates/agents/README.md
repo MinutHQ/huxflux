@@ -45,7 +45,8 @@ Agents, their turns, queued messages and questions. This is where "is it working
 | `switch_cost` | How much a harness would have to read again after such a change |
 | `answer_limit` | At a usage limit: wait, stop waiting or try now |
 | `copy_agent` | Starts another worker that goes on from some moment of this one's conversation |
-| `import_agent` | Adds an agent with a conversation from an earlier version |
+| `import_agent` | Adds an agent with a conversation from an earlier version, or from a harness outside of this hub |
+| `agent_with_session`, `is_kept` | The agent that goes on with a conversation of a harness, and whether the user still has an agent |
 | `mark_read`, `mark_unread` | How far the user has read a chat, the same on every device |
 | `dismiss_failure` | The user has seen that a turn failed, and leaves it like that |
 | `reading`, `readings` | Whether a chat is unread, for one or for all of them |

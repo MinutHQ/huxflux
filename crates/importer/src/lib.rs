@@ -1,9 +1,17 @@
-//! Moves what matters from the earlier version of Huxflux to this hub. It only reads the earlier one's data.
+//! Moves what matters from the earlier version of Huxflux to this hub, and chats that the user had with a harness
+//! outside of it. It only reads the data of both.
 
 mod importer_events;
 mod commands {
+    pub(crate) mod import_chats;
     pub(crate) mod start_import;
 }
+mod importer_chats_http;
+mod importer_chats_model;
+mod importer_chats_queries;
+mod importer_chats_service;
+mod importer_chats_steps;
+mod importer_chats_store;
 mod importer_copy;
 mod importer_earlier_store;
 mod importer_folder;
@@ -19,7 +27,12 @@ mod importer_store;
 mod importer_talk;
 mod importer_tasks;
 
-pub use commands::start_import::start_import;
+pub use commands::{import_chats::import_chats, start_import::start_import};
+pub use importer_chats_model::{
+    ChatState, ImportedChat, NewChats, PickedChat, SavedChat, SavedChats, WhichChats,
+};
+pub use importer_chats_queries::{imported_chats, saved_chats};
+pub use importer_chats_service::ChatsService;
 pub use importer_events::ImportEvent;
 pub use importer_http::{Copies, routes};
 pub use importer_model::{Counts, Import, ImportState, Kind, LeftOut, NewImport, Odd, Preview};
@@ -28,8 +41,15 @@ pub use importer_queries::import;
 pub use importer_running::Ports;
 pub use importer_service::ImporterService;
 
-pub const MIGRATIONS: &[huxflux_store::Migration] = &[huxflux_store::Migration {
-    feature: "importer",
-    version: 1,
-    sql: include_str!("../migrations/0001_importer.sql"),
-}];
+pub const MIGRATIONS: &[huxflux_store::Migration] = &[
+    huxflux_store::Migration {
+        feature: "importer",
+        version: 1,
+        sql: include_str!("../migrations/0001_importer.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "importer",
+        version: 2,
+        sql: include_str!("../migrations/0002_chats.sql"),
+    },
+];

@@ -17,7 +17,10 @@ use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
 };
 
-use crate::files_model::{Limits, StoredFile, Who, image_type};
+use crate::{
+    files_model::{Limits, StoredFile, Who},
+    files_pictures::{START, look},
+};
 
 const CHUNK: usize = 256 * 1024;
 
@@ -41,7 +44,18 @@ pub(crate) struct Arriving {
     path: TempPath,
     hash: FileHasher,
     size: u64,
-    media_type: Option<String>,
+    start: Start,
+}
+
+/// What has to be read to know what kind of file it is.
+#[derive(Default)]
+struct Start(Vec<u8>);
+
+impl Start {
+    fn add(&mut self, content: &[u8]) {
+        let missing = START.saturating_sub(self.0.len());
+        self.0.extend_from_slice(content.get(..missing).unwrap_or(content));
+    }
 }
 
 impl Drop for Unfinished {
@@ -107,7 +121,7 @@ impl Files {
     pub(crate) fn arriving(&self) -> io::Result<Arriving> {
         let (file, path) = NamedTempFile::new_in(self.unfinished().join("halves"))?.into_parts();
         let (hash, file) = (FileHasher::default(), fs::File::from_std(file));
-        Ok(Arriving { file, path, hash, size: 0, media_type: None })
+        Ok(Arriving { file, path, hash, size: 0, start: Start::default() })
     }
 
     /// Call it in a write to the database.
@@ -129,11 +143,8 @@ impl Files {
 }
 
 impl Arriving {
-    /// The first part has to be long enough to tell what kind of file it is.
     pub(crate) async fn add(&mut self, content: &[u8]) -> io::Result<()> {
-        if self.size == 0 {
-            self.media_type = image_type(content).map(Into::into);
-        }
+        self.start.add(content);
         self.hash.update(content);
         self.size += content.len() as u64;
         self.file.write_all(content).await
@@ -142,7 +153,8 @@ impl Arriving {
     pub(crate) async fn finish(mut self) -> io::Result<(StoredFile, TempPath)> {
         self.file.flush().await?;
         self.file.sync_data().await?;
-        let file = StoredFile { hash: self.hash.finish(), size: self.size, media_type: self.media_type };
+        let (media_type, pixels) = look(&self.start.0);
+        let file = StoredFile { hash: self.hash.finish(), size: self.size, media_type, pixels };
         Ok((file, self.path))
     }
 }
@@ -167,17 +179,16 @@ impl Unfinished {
         // An empty file has no parts.
         let mut file = fs::OpenOptions::new().read(true).append(true).create(true).open(&self.path).await?;
         file.sync_data().await?;
-        let (mut hash, mut size, mut media_type) = (FileHasher::default(), 0, None);
+        let (mut hash, mut size, mut start) = (FileHasher::default(), 0, Start::default());
         let mut buffer = vec![0; CHUNK];
         loop {
             let read = file.read(&mut buffer).await?;
             let chunk = buffer.get(..read).unwrap_or_default();
             if chunk.is_empty() {
-                return Ok(StoredFile { hash: hash.finish(), size, media_type });
+                let (media_type, pixels) = look(&start.0);
+                return Ok(StoredFile { hash: hash.finish(), size, media_type, pixels });
             }
-            if size == 0 {
-                media_type = image_type(chunk).map(Into::into);
-            }
+            start.add(chunk);
             hash.update(chunk);
             size += chunk.len() as u64;
         }

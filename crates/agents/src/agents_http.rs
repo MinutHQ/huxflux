@@ -16,12 +16,10 @@ use utoipa_axum::{router::OpenApiRouter, routes};
 use crate::{
     agents_access::{access, credential_on},
     agents_archive_http, agents_choices_http, agents_commands_http, agents_defaults_http,
-    agents_model::{
-        Agent, AgentFile, Entry, Message, NewAgent, NewMessage, Question, Settings, agent_not_found,
-    },
+    agents_model::{Agent, AgentFile, Message, NewAgent, NewMessage, Question, Settings, agent_not_found},
     agents_moving_http, agents_naming_http, agents_queries, agents_reading_http, agents_secrets_http,
     agents_sessions::SwitchCost,
-    agents_store, agents_tags_http,
+    agents_store, agents_tags_http, agents_transcript_http,
     agents_usage::LimitChoice,
     agents_versions_http,
     commands::{
@@ -31,8 +29,6 @@ use crate::{
         stop_agent::stop_agent,
     },
 };
-
-const MAX_PAGE: u32 = 200;
 
 pub fn routes() -> OpenApiRouter<Web> {
     agents_naming_http::routes()
@@ -44,6 +40,7 @@ pub fn routes() -> OpenApiRouter<Web> {
         .merge(agents_moving_http::routes())
         .merge(agents_reading_http::routes())
         .merge(agents_tags_http::routes())
+        .merge(agents_transcript_http::routes())
         .merge(agents_commands_http::routes())
         .routes(routes!(list, create))
         .routes(routes!(get))
@@ -53,7 +50,6 @@ pub fn routes() -> OpenApiRouter<Web> {
         .routes(routes!(get_settings, change_settings))
         .routes(routes!(get_switch_cost, switch_harness))
         .routes(routes!(choose_at_limit))
-        .routes(routes!(get_transcript))
         .routes(routes!(get_files, fetch))
         .routes(routes!(get_queue))
         .routes(routes!(get_questions))
@@ -93,16 +89,6 @@ async fn get_credential(
         credential_on(connection, machine.id, id)
     });
     Ok(Json(read.await?))
-}
-
-#[derive(Debug, Deserialize, utoipa::IntoParams)]
-#[into_params(parameter_in = Query)]
-struct Page {
-    /// The `position` of the oldest entry you have. Without it, the newest entries are returned.
-    before: Option<u64>,
-    /// At most 200.
-    #[param(default = 50)]
-    limit: Option<u32>,
 }
 
 #[derive(Debug, Deserialize, utoipa::IntoParams)]
@@ -316,22 +302,6 @@ async fn choose_at_limit(
     Body(answer, command): Body<AnswerLimit>,
 ) -> Result<Reply, Failed> {
     web.run(command, move |tx| answer_limit(tx, caller, id, answer.choice)).await
-}
-
-/// Get what was said and done, newest first.
-#[utoipa::path(get, path = "/v1/agents/{id}/transcript", tag = "agents",
-    params(("id" = AgentId, Path), Page), responses((status = 200, body = Snapshot<Vec<Entry>>)))]
-async fn get_transcript(
-    State(web): State<Web>,
-    Id(id): Id<AgentId>,
-    Query(page): Query<Page>,
-) -> Result<Json<Snapshot<Vec<Entry>>>, Failed> {
-    let limit = page.limit.unwrap_or(50).min(MAX_PAGE);
-    web.read(move |connection| {
-        agents_queries::agent(connection, id)?;
-        agents_queries::transcript(connection, id, page.before, limit)
-    })
-    .await
 }
 
 /// List the messages that no turn has received yet, in the order in which they will be sent.

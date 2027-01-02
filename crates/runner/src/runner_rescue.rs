@@ -54,7 +54,7 @@ pub(crate) async fn fetch_work(tools: &Tools, saved: Vec<SavedFile>) -> Result<(
     let mut paths = Vec::new();
     for (at, SavedFile { hash, name, size }) in saved.into_iter().enumerate() {
         let path = folder.path().join(at.to_string());
-        server(&tools.setup)?.download(&Attachment { hash, name, size, media_type: None }, &path).await?;
+        server(&tools.setup)?.download(&Attachment::new(hash, name, size), &path).await?;
         paths.push(path);
     }
     Ok((folder, paths))

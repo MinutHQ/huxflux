@@ -2,7 +2,7 @@
 tell I am a scripted agent. Write one of these words, and I do what it says:\n\n
 tell - `slow`: a long answer, word by word\n- `think`: thoughts before the answer\n- `tools`: uses tools, one of which fails\n
 tell - `change`: changes files\n- `plan`: works through a plan\n- `picture`: shows a picture\n
-tell - `permission`: asks for permission\n- `question`: asks for a choice\n- `secret`: asks for a key\n- `project`: proposes a project\n
+tell - `permission`: asks for permission\n- `question`: asks for a choice\n- `form`: asks for several things\n- `secret`: asks for a key\n- `project`: proposes a project\n
 tell - `artifact`: publishes a page\n- `burst`: a lot of text at once\n- `long`: many steps, for scrolling\n- `work`: works for a minute, so that you can stop it\n
 tell - `fail`: its turn fails\n- `crash`: its program ends\n- `limit`: has no usage left\n
 tell - `steps`: does what the next lines say, such as `tell Hello` or `run ls`\n
@@ -44,6 +44,9 @@ tell A map.
 == permission
 ask Delete all files in build
 tell That was the question for permission.
+== form
+fill Tell me about the new hike.; Name; Distance in km; Anything else
+tell That was the form.
 == question
 choose Which color should it be?; Red; Green; Blue
 tell That was the question.

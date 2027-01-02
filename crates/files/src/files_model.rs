@@ -4,6 +4,8 @@ use huxflux_kernel::{ArtifactKeyId, Error, FileHash, MachineId, Result};
 use serde::Serialize;
 use utoipa::ToSchema;
 
+use crate::files_pictures::Pixels;
+
 const MIB: u64 = 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -52,6 +54,7 @@ pub struct StoredFile {
     pub size: u64,
     /// Set only for images that are safe to show.
     pub media_type: Option<String>,
+    pub pixels: Option<Pixels>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]

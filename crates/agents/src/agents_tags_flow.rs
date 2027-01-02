@@ -143,9 +143,10 @@ pub(crate) fn worker_spoke(tx: &mut Tx<'_>, turn: &Turn) -> Result<()> {
     let Some(entry) = last.filter(|_| !tags.is_empty()) else { return Ok(()) };
     agents_tags_store::set_tags(tx.connection(), entry, &tags)?;
     if let Some(changed) = agents_entry_store::entry(tx.connection(), entry)? {
-        let changed =
-            TurnEntry { turn: changed.turn, id: entry, kind: changed.kind, content: changed.content };
-        tx.publish(NewEvent::new(format!("agent:{}", agent.id), None, &AgentEvent::EntryChanged(changed))?)?;
+        let ended_at_ms = changed.ended_at_ms;
+        let entry = TurnEntry { turn: changed.turn, id: entry, kind: changed.kind, content: changed.content };
+        let changed = AgentEvent::EntryChanged { entry, ended_at_ms };
+        tx.publish(NewEvent::new(format!("agent:{}", agent.id), None, &changed)?)?;
     }
     if tagged.user {
         mention(tx, agent.id, entry, &text)?;

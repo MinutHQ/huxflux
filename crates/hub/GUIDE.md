@@ -47,6 +47,10 @@ Most answers are `{"seq": …, "data": …}`. `seq` says up to which event the d
 
 The transcript comes **newest first**. Load older entries with `?before=` and the smallest `position` that you have.
 
+**When something began and ended:** `…/turns` has each turn with `started_at_ms`, `ended_at_ms`, and the `failure` if it failed. That isn't in the transcript, so show it after the last entry of that turn. Each entry names its `turn`. A `tool_call` has `at_ms` and `ended_at_ms`, and a command the `exitCode` if the coding agent says it.
+
+**A form** has a JSON Schema for its answer, and `fields` with the names in the order to show them in. Most languages forget the order of a JSON object.
+
 **Before you delete a chat,** get `/v1/workspaces/{id}/unsaved` and warn the user if there is work, or if nobody can look now. Then `DELETE /v1/agents/{id}`, with `?discard_changes=true` only if the user gave that work up. It stays in the archive with `is_deleting` until `agent.deleted` comes. After `agent.deleting_failed`, show the reason.
 
 ## Follow what happens
@@ -72,7 +76,8 @@ An event tells what changed. What changes often can be kept up to date from even
 | Event about `agent:…` | What to do |
 |---|---|
 | `entry.added` | Add `data`, which is a whole entry |
-| `entry.changed` | Replace the `content` of the entry with this `id` |
+| `entry.changed` | Replace the `content` and `ended_at_ms` of the entry with this `id` |
+| `turn.changed` | Replace the turn with this `id`, if you show turns |
 | `entry.text` | Put `text` at the end of `content.text` |
 | `agent.moved`, `agent.version_changed` | Load the transcript again |
 | `agent.doing_changed` | Replace `doing` of this agent in your lists. It comes at most every few seconds for each agent |
@@ -352,7 +357,7 @@ Write one of these words to a scripted agent in the example hub:
 | `long` | Many steps, for scrolling |
 | `think`, `tools`, `plan` | Thoughts, tools of which one fails, a plan that gets done |
 | `change`, `picture`, `artifact` | Changes files, shows a picture, publishes a page |
-| `permission`, `question`, `secret`, `project` | Waits for the user |
+| `permission`, `question`, `form`, `secret`, `project` | Waits for the user |
 | `work` | Works for a minute, so that you can stop it |
 | `fail`, `crash`, `limit` | Its turn fails, its program ends, its usage limit is reached |
 | `steps` | Does what the next lines say, such as `tell Hello`, `run ls` or `pause 2000` |

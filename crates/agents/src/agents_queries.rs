@@ -14,8 +14,8 @@ use crate::{
     agents_harness_store,
     agents_list_store::{self, Listed},
     agents_model::{
-        Agent, AgentFile, AgentRecord, Entry, LastTurn, Message, Question, Settings, Turn, TurnResult,
-        agent_not_found,
+        Agent, AgentFile, AgentRecord, ChatTurn, Entry, LastTurn, Message, Question, Settings, Turn,
+        TurnResult, agent_not_found,
     },
     agents_names::line_name,
     agents_naming::Naming,
@@ -25,7 +25,7 @@ use crate::{
     agents_sessions::{Context, SwitchCost, TurnPlace},
     agents_store,
     agents_turn::TurnState,
-    agents_usage_store,
+    agents_turns_store, agents_usage_store,
     agents_versions::{Point, SavedVersion, Version},
     agents_versions_store,
     commands::change_harness::account_with,
@@ -291,6 +291,17 @@ pub fn transcript(
     limit: u32,
 ) -> Result<Vec<Entry>> {
     agents_entry_store::entries(connection, agent, before, limit)
+}
+
+/// The newest first, and only those before the turn `before`.
+pub fn turns(
+    connection: &Connection,
+    agent: AgentId,
+    before: Option<TurnId>,
+    limit: u32,
+) -> Result<Vec<ChatTurn>> {
+    let turns = agents_turns_store::turns_before(connection, agent, before, limit)?;
+    Ok(turns.into_iter().map(Into::into).collect())
 }
 
 fn connected_machines(connection: &Connection) -> Result<Vec<MachineId>> {

@@ -183,9 +183,17 @@ pub struct Attachment {
     pub size: u64,
     /// Set only for images that are safe to show.
     pub media_type: Option<String>,
+    /// Of a picture, in pixels.
+    pub width: Option<u32>,
+    pub height: Option<u32>,
 }
 
 impl Attachment {
+    /// Of something that hasn't been looked at.
+    pub fn new(hash: FileHash, name: impl Into<String>, size: u64) -> Self {
+        Self { hash, name: name.into(), size, media_type: None, width: None, height: None }
+    }
+
     /// Works in every system and needs no quoting in a shell. The hash keeps files with equal names apart.
     pub fn name_on_disk(&self) -> String {
         let safe = |c: char| if c.is_ascii_alphanumeric() || "-_.".contains(c) { c } else { '_' };
@@ -369,10 +377,7 @@ mod tests {
 
     #[test]
     fn a_name_on_disk_is_safe_and_keeps_its_end() {
-        let name = |name: &str| {
-            Attachment { hash: FileHash::of(b""), name: name.into(), size: 0, media_type: None }
-                .name_on_disk()
-        };
+        let name = |name: &str| Attachment::new(FileHash::of(b""), name, 0).name_on_disk();
         assert_eq!(name("Plan v2.md"), "e3b0c442-Plan_v2.md");
         assert_eq!(name("../../$(x)`写真`.png"), "e3b0c442-.._..___x_____.png");
         assert_eq!(name(&format!("{}.png", "a".repeat(200))).len(), 9 + MAX_NAME);

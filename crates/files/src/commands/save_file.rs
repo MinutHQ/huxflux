@@ -3,7 +3,8 @@ use huxflux_store::Tx;
 
 use crate::{
     files_disk::Files,
-    files_model::{StoredFile, Who, image_type},
+    files_model::{StoredFile, Who},
+    files_pictures::look,
     files_store,
 };
 
@@ -17,11 +18,8 @@ pub fn save_file(
     reader: Who,
     used_by: &str,
 ) -> Result<StoredFile> {
-    let file = StoredFile {
-        hash: FileHash::of(content),
-        size: content.len() as u64,
-        media_type: image_type(content).map(Into::into),
-    };
+    let (media_type, pixels) = look(content);
+    let file = StoredFile { hash: FileHash::of(content), size: content.len() as u64, media_type, pixels };
     if !files_store::exists(tx.connection(), file.hash)? {
         files.write(file.hash, content)?;
     }

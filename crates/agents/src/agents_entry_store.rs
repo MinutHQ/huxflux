@@ -70,9 +70,16 @@ pub(crate) fn add_entry(
     Ok(added > 0)
 }
 
+/// `None` while the tool is busy. Returns when it was done first.
+pub(crate) fn save_end(connection: &Connection, id: EntryId, at_ms: Option<i64>) -> Result<Option<i64>> {
+    let sql = "UPDATE agents_entries SET ended_at_ms = iif(?2 IS NULL, NULL, coalesce(ended_at_ms, ?2))
+               WHERE id = ?1 RETURNING ended_at_ms";
+    Ok(one(connection, sql, params![id.to_string(), at_ms], |row| row.get("ended_at_ms"))?.flatten())
+}
+
 /// Text that came in pieces is joined, and a message has what was sent.
 const ENTRY: &str =
-    "SELECT e.position, e.seq, e.id, e.turn, e.kind, coalesce(e.at_ms, m.sent_at_ms) AS at_ms,
+    "SELECT e.position, e.seq, e.id, e.turn, e.kind, coalesce(e.at_ms, m.sent_at_ms) AS at_ms, e.ended_at_ms,
     coalesce(
         (SELECT json_set(e.content, '$.text',
             json_extract(e.content, '$.text') || group_concat(t.text, '' ORDER BY t.position))

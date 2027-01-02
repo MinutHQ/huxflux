@@ -1,5 +1,56 @@
-use huxflux_kernel::{Error, Result};
+use huxflux_kernel::Error;
+use serde::{
+    Deserialize, Deserializer,
+    de::{IgnoredAny, MapAccess, Visitor},
+};
 use serde_json::{Value, json};
+
+/// The request for a form, as the agent wrote it.
+#[derive(Deserialize)]
+struct Asked {
+    params: Form,
+}
+
+#[derive(Deserialize)]
+struct Form {
+    #[serde(rename = "requestedSchema")]
+    schema: Schema,
+}
+
+#[derive(Deserialize)]
+struct Schema {
+    properties: Names,
+}
+
+/// The names in an object, in the order in which they are written. `Value` forgets that.
+struct Names(Vec<String>);
+
+impl<'de> Deserialize<'de> for Names {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        struct Reader;
+        impl<'de> Visitor<'de> for Reader {
+            type Value = Names;
+
+            fn expecting(&self, text: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                text.write_str("an object")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut fields: A) -> Result<Names, A::Error> {
+                let mut names = Vec::new();
+                while let Some((name, IgnoredAny)) = fields.next_entry()? {
+                    names.push(name);
+                }
+                Ok(Names(names))
+            }
+        }
+        from.deserialize_map(Reader)
+    }
+}
+
+/// The fields of a form, in the order in which the agent means them to be shown.
+pub(crate) fn field_order(request: &str) -> Vec<String> {
+    serde_json::from_str(request).map_or_else(|_| Vec::new(), |Asked { params }| params.schema.properties.0)
+}
 
 /// A permission or a form that the agent waits for.
 pub(crate) struct OpenQuestion {
@@ -17,7 +68,7 @@ impl OpenQuestion {
         }
     }
 
-    pub(crate) fn answered(&self, answer: &Value) -> Result<Value> {
+    pub(crate) fn answered(&self, answer: &Value) -> huxflux_kernel::Result<Value> {
         let invalid = || Error::invalid("invalid_answer", "This answer doesn't fit the question.");
         match &self.choices {
             Some(choices) => {
@@ -33,5 +84,22 @@ impl OpenQuestion {
                 _ => Err(invalid()),
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fields_keep_the_order_of_the_agent() {
+        let schema = r#"{"type":"object","properties":{"name":{"type":"string"},"age":{"properties":{"b":1}},"city":{}}}"#;
+        let ask =
+            |schema: &str| format!(r#"{{"id":1,"params":{{"mode":"form","requestedSchema":{schema}}}}}"#);
+        assert_eq!(field_order(&ask(schema)), ["name", "age", "city"]);
+        for strange in ["{}", "5", r#"{"properties":[]}"#] {
+            assert!(field_order(&ask(strange)).is_empty(), "{strange}");
+        }
+        assert_eq!(field_order("nonsense"), Vec::<String>::new());
     }
 }

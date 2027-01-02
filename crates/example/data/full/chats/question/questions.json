@@ -3,6 +3,9 @@
     {
       "answer": null,
       "content": {
+        "fields": [
+          "choice"
+        ],
         "kind": "form",
         "message": "Which name do you like best?",
         "schema": {

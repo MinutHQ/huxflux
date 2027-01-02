@@ -1283,6 +1283,7 @@
           "agents"
         ],
         "summary": "Get what was said and done, newest first.",
+        "description": "A turn that failed has no entry for that. The turns say how each ended.",
         "operationId": "get_transcript",
         "parameters": [
           {
@@ -1323,6 +1324,68 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Snapshot_Vec_Entry"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/agents/{id}/turns": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Get the turns of an agent, newest first: when each began and ended, and why it failed.",
+        "description": "Each entry of the transcript names its turn. A `turn.changed` event has everything that changed in one.",
+        "operationId": "get_turns",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentId"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "The oldest turn you have. Without it, the newest turns are returned.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "At most 200.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50,
+              "minimum": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_Vec_ChatTurn"
                 }
               }
             }
@@ -14400,6 +14463,14 @@
           "hash": {
             "$ref": "#/components/schemas/FileHash"
           },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
           "media_type": {
             "type": [
               "string",
@@ -14413,6 +14484,15 @@
           "size": {
             "type": "integer",
             "format": "int64",
+            "minimum": 0
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Of a picture, in pixels.",
             "minimum": 0
           }
         }
@@ -15022,6 +15102,59 @@
           "unread": {
             "type": "boolean",
             "description": "Show the chat as unread."
+          }
+        }
+      },
+      "ChatTurn": {
+        "type": "object",
+        "description": "One turn of a chat: the agent works until it is done, or needs a new message.",
+        "required": [
+          "id",
+          "message",
+          "state",
+          "dismissed"
+        ],
+        "properties": {
+          "dismissed": {
+            "type": "boolean",
+            "description": "The user has seen the failure, and leaves it as it is."
+          },
+          "ended_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Missing while it goes on. The time in between includes waiting for the user."
+          },
+          "failure": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Failure",
+                "description": "Why it failed."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/TurnId"
+          },
+          "message": {
+            "$ref": "#/components/schemas/EntryId",
+            "description": "The message that began it."
+          },
+          "started_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "With getting its folder ready. Missing if an earlier version saved it, or if it was copied from another chat."
+          },
+          "state": {
+            "$ref": "#/components/schemas/TurnState"
           }
         }
       },
@@ -17528,6 +17661,14 @@
             "description": "When it began. Missing for what an earlier version of the hub saved."
           },
           "content": {},
+          "ended_at_ms": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "When the tool was done, for a `tool_call` that has finished or failed."
+          },
           "id": {
             "$ref": "#/components/schemas/EntryId"
           },
@@ -17581,7 +17722,24 @@
         ],
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/TurnEntry",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TurnEntry"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "ended_at_ms": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "format": "int64",
+                    "description": "When the tool was done, for a `tool_call` that has finished or failed."
+                  }
+                }
+              }
+            ],
             "description": "Replaces an entry that you have."
           },
           "type": {
@@ -17858,6 +18016,13 @@
           "kind"
         ],
         "properties": {
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the fields, in the order to show them in. Empty if an older machine asked."
+          },
           "kind": {
             "type": "string",
             "enum": [
@@ -31541,6 +31706,78 @@
           }
         }
       },
+      "Snapshot_Vec_ChatTurn": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One turn of a chat: the agent works until it is done, or needs a new message.",
+              "required": [
+                "id",
+                "message",
+                "state",
+                "dismissed"
+              ],
+              "properties": {
+                "dismissed": {
+                  "type": "boolean",
+                  "description": "The user has seen the failure, and leaves it as it is."
+                },
+                "ended_at_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "Missing while it goes on. The time in between includes waiting for the user."
+                },
+                "failure": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Failure",
+                      "description": "Why it failed."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "id": {
+                  "$ref": "#/components/schemas/TurnId"
+                },
+                "message": {
+                  "$ref": "#/components/schemas/EntryId",
+                  "description": "The message that began it."
+                },
+                "started_at_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "With getting its folder ready. Missing if an earlier version saved it, or if it was copied from another chat."
+                },
+                "state": {
+                  "$ref": "#/components/schemas/TurnState"
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Vec_Client": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -31978,6 +32215,14 @@
                   "description": "When it began. Missing for what an earlier version of the hub saved."
                 },
                 "content": {},
+                "ended_at_ms": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int64",
+                  "description": "When the tool was done, for a `tool_call` that has finished or failed."
+                },
                 "id": {
                   "$ref": "#/components/schemas/EntryId"
                 },
@@ -34166,12 +34411,29 @@
           "hash": {
             "$ref": "#/components/schemas/FileHash"
           },
+          "height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
+          },
           "media_type": {
             "type": "string"
           },
           "size": {
             "type": "integer",
             "format": "int64",
+            "minimum": 0
+          },
+          "width": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Of a picture, in pixels. To leave room for it before it is loaded.",
             "minimum": 0
           }
         }
@@ -35195,6 +35457,14 @@
               "$ref": "#/components/schemas/ToolContent"
             }
           },
+          "exitCode": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Of a command that has ended, if the harness says it. 0 means that it worked."
+          },
           "kind": {
             "type": [
               "string",
@@ -35337,30 +35607,8 @@
         ],
         "properties": {
           "data": {
-            "type": "object",
-            "description": "A turn began, waits, or ended.",
-            "required": [
-              "id",
-              "state"
-            ],
-            "properties": {
-              "failure": {
-                "oneOf": [
-                  {
-                    "$ref": "#/components/schemas/Failure"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
-              "id": {
-                "$ref": "#/components/schemas/TurnId"
-              },
-              "state": {
-                "$ref": "#/components/schemas/TurnState"
-              }
-            }
+            "$ref": "#/components/schemas/ChatTurn",
+            "description": "A turn began, waits, or ended."
           },
           "type": {
             "type": "string",

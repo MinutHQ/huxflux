@@ -1,8 +1,8 @@
 //! Files that come and go with messages, and files from an agent's machine.
 
 use base64::{Engine, engine::general_purpose::STANDARD};
-use huxflux_files::{Files, Who, save_file, use_file};
-use huxflux_kernel::{CommandId, Error, ErrorKind, MachineId, Result};
+use huxflux_files::{Files, StoredFile, Who, save_file, use_file};
+use huxflux_kernel::{CommandId, Error, ErrorKind, FileHash, MachineId, Result};
 use huxflux_protocol::{Attachment, COMMAND_DONE, Failure, RunnerEvent};
 use huxflux_store::{NewEvent, Tx};
 use serde_json::{Value, json};
@@ -27,9 +27,15 @@ pub(crate) fn attach(
     let attach = |NewAttachment { hash, name }| {
         let name = check_file_name(&name)?.to_owned();
         let file = use_file(tx, owner, hash, readers, used_by)?;
-        Ok(Attachment { hash, name, size: file.size, media_type: file.media_type })
+        Ok(attachment(hash, name, file))
     };
     files.into_iter().map(attach).collect()
+}
+
+/// The hub's own look at the file counts, whatever its sender said.
+fn attachment(hash: FileHash, name: String, file: StoredFile) -> Attachment {
+    let (width, height) = (file.pixels.map(|size| size.width), file.pixels.map(|size| size.height));
+    Attachment { hash, name, size: file.size, media_type: file.media_type, width, height }
 }
 
 /// Moves images out of what an agent said into the file storage. The transcript is loaded often and stays small.
@@ -42,7 +48,8 @@ pub(crate) fn store_images(tx: &mut Tx<'_>, files: &Files, content: &mut Value, 
             if let Some(image) = data.and_then(|data| STANDARD.decode(data).ok()) {
                 let file = save_file(tx, files, &image, Who::User, used_by)?;
                 fields.remove("data");
-                let file = json!({ "hash": file.hash, "size": file.size, "media_type": file.media_type });
+                let file = json!({ "hash": file.hash, "size": file.size, "media_type": file.media_type,
+                    "width": file.pixels.map(|size| size.width), "height": file.pixels.map(|size| size.height) });
                 fields.insert("file".into(), file);
                 return Ok(());
             }
@@ -66,7 +73,7 @@ pub(crate) fn fetched(
         let sent: Attachment = event.content()?;
         match use_file(tx, Who::Machine(machine), sent.hash, &[Who::User], &file.id.to_string()) {
             Ok(stored) => {
-                file.file = Some(Attachment { size: stored.size, media_type: stored.media_type, ..sent });
+                file.file = Some(attachment(sent.hash, sent.name, stored));
             }
             // Otherwise the user would wait forever.
             Err(error) if error.kind() == ErrorKind::NotFound => {

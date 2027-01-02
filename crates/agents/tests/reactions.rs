@@ -62,7 +62,7 @@ async fn a_turn_the_hub_has_ended_is_stopped_on_the_machine() {
 async fn images_from_an_agent_are_stored_as_files() {
     let hub = hub();
     let (agent, mut runner, turn) = working_agent(&hub).await;
-    let image = json!({ "type": "image", "mimeType": "image/gif", "data": "R0lGODlh" });
+    let image = json!({ "type": "image", "mimeType": "image/gif", "data": "R0lGODlhAgADAA==" });
     let not_an_image = json!({ "type": "image", "data": "%%%" });
     let call = json!({ "title": "Look", "content": [{ "type": "content", "content": image }, not_an_image] });
     let id = EntryId::generate();
@@ -72,8 +72,8 @@ async fn images_from_an_agent_are_stored_as_files() {
         runner.say(TURN_ENTRY, &TurnEntry { turn, id, kind: "tool_call".into(), content }).await;
     }
     let content = hub.read(move |c| transcript(c, agent, None, 1)).await[0].content.clone();
-    let hash = FileHash::of(b"GIF89a");
-    let file = json!({ "hash": hash, "size": 6, "media_type": "image/gif" });
+    let hash = FileHash::of(b"GIF89a\x02\0\x03\0");
+    let file = json!({ "hash": hash, "size": 10, "media_type": "image/gif", "width": 2, "height": 3 });
     let stored = json!({ "type": "image", "mimeType": "image/gif", "file": file });
     let expected = json!([{ "type": "content", "content": stored }, not_an_image]);
     assert_eq!((&content["title"], &content["content"]), (&json!("Looked"), &expected));

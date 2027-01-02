@@ -174,6 +174,7 @@ mod tests {
             id: EntryId::generate(),
             turn: TurnId::generate(),
             at_ms: None,
+            ended_at_ms: None,
             kind: (*kind).into(),
             content: content.clone(),
         };
@@ -232,7 +233,7 @@ mod tests {
 
     #[test]
     fn files_are_named_as_they_are_on_disk() {
-        let file = Attachment { hash: FileHash::of(b""), name: "a b.txt".into(), size: 0, media_type: None };
+        let file = Attachment::new(FileHash::of(b""), "a b.txt", 0);
         let sent = json!({ "text": "look", "files": [file], "author": { "kind": "user" } });
         let handover = handover(&entries(&[("message", sent.clone()), ("message", sent)]), MAX_HANDOVER);
         assert_eq!(handover.files, [file]);

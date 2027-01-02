@@ -5,6 +5,7 @@
       "content": {
         "text": "| Day | New hikes | Photos |\n|---|---:|---:|\n| Monday | 1,204 | 8,911 |\n| Tuesday | 1,187 | 9,023 |\n| Wednesday | 1,342 | 9,540 |\n| Thursday | 1,298 | 9,377 |\n| Friday | 1,811 | 14,206 |\n\nFriday was the best day, by a third."
       },
+      "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000034",
       "kind": "text",
       "position": 55,
@@ -24,6 +25,7 @@
         "tags": [],
         "text": "Summarise last week's numbers in a table."
       },
+      "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000032",
       "kind": "message",
       "position": 54,

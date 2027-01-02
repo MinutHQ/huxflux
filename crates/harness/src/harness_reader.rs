@@ -9,7 +9,7 @@ use tokio::sync::mpsc;
 
 use crate::{
     acp_connection::{Answer, Connection, Incoming, WeakConnection, lock},
-    acp_messages::{UNKNOWN_METHOD, USAGE_LIMIT},
+    acp_messages::{FORM, UNKNOWN_METHOD, USAGE_LIMIT},
     harness_commands::commands,
     harness_question::OpenQuestion,
     harness_session::Shared,
@@ -35,8 +35,8 @@ impl Reader {
             let Some(connection) = self.connection.upgrade() else { return };
             let output = match message {
                 Incoming::Notice { method, params } => self.notice(&method, params),
-                Incoming::Request { id, method, params } => {
-                    self.request(&connection, id, &method, params).await
+                Incoming::Request { id, method, params, fields } => {
+                    self.request(&connection, id, (&method, &fields), params).await
                 }
                 Incoming::MessageAnswered(message, answer) => {
                     if !self.message_answered(message.command, &answer).await {
@@ -142,7 +142,7 @@ impl Reader {
         &self,
         connection: &Connection,
         id: Value,
-        method: &str,
+        (method, fields): (&str, &[String]),
         mut params: Value,
     ) -> Option<Output> {
         let is_form = params.get("mode").and_then(Value::as_str) == Some("form");
@@ -155,11 +155,12 @@ impl Reader {
                 let choices = Some(ids.collect());
                 (json!({ "kind": "permission", "tool_call": take("toolCall"), "choices": options }), choices)
             }
-            "elicitation/create" if is_form => {
+            FORM if is_form => {
                 let form = json!({
                     "kind": "form",
                     "message": take("message"),
                     "schema": take("requestedSchema"),
+                    "fields": fields,
                 });
                 (form, None)
             }

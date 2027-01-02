@@ -84,6 +84,19 @@ pub(crate) fn choice(rest: &str) -> Value {
     json!({ "sessionId": "ses-1", "mode": "form", "message": message, "requestedSchema": schema })
 }
 
+/// Several things to fill in, with `; ` between them. As text, because `Value` would sort them.
+pub(crate) fn fields(rest: &str) -> String {
+    let mut parts = rest.split("; ");
+    let message = json!(parts.next().unwrap());
+    let field = |title: &str| {
+        let name = title.to_lowercase().replace(' ', "_");
+        format!("{}:{}", json!(name), json!({ "type": "string", "title": title }))
+    };
+    let fields: Vec<_> = parts.map(field).collect();
+    let schema = format!(r#"{{"type":"object","properties":{{{}}}}}"#, fields.join(","));
+    format!(r#"{{"sessionId":"ses-1","mode":"form","message":{message},"requestedSchema":{schema}}}"#)
+}
+
 pub(crate) fn words(text: &str) -> Value {
     json!({ "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": text } })
 }

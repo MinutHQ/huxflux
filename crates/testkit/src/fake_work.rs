@@ -57,14 +57,27 @@ fn plan(steps: &str) {
     send(&json!({ "sessionUpdate": "plan", "entries": entries.collect::<Vec<_>>() }));
 }
 
-fn call(number: u32, kind: &str, title: &str, input: &Value, work: impl FnOnce() -> (bool, Value)) {
+/// What came out of using a tool.
+struct Done {
+    worked: bool,
+    content: Value,
+    output: Value,
+}
+
+impl Done {
+    fn new(worked: bool, content: Value) -> Self {
+        Self { worked, content, output: Value::Null }
+    }
+}
+
+fn call(number: u32, kind: &str, title: &str, input: &Value, work: impl FnOnce() -> Done) {
     let id = format!("call-{number}");
     send(&json!({ "sessionUpdate": "tool_call", "toolCallId": id, "title": title, "kind": kind,
         "status": "in_progress", "rawInput": input }));
-    let (worked, content) = work();
+    let Done { worked, content, output } = work();
     let status = if worked { "completed" } else { "failed" };
     send(&json!({ "sessionUpdate": "tool_call_update", "toolCallId": id, "status": status,
-        "content": [content] }));
+        "content": [content], "rawOutput": output }));
 }
 
 fn shown(output: &str) -> Value {
@@ -75,15 +88,16 @@ fn run(command: &str, number: u32) {
     call(number, "execute", command, &json!({ "command": command }), || {
         let done = Command::new("/bin/sh").args(["-c", command]).output().unwrap();
         let printed = [done.stdout, done.stderr].concat();
-        (done.status.success(), shown(&String::from_utf8_lossy(&printed)))
+        let output = json!({ "exit_code": done.status.code() });
+        Done { output, ..Done::new(done.status.success(), shown(&String::from_utf8_lossy(&printed))) }
     });
 }
 
 fn open(path: &str, number: u32) {
     call(number, "read", &format!("Read {path}"), &json!({ "path": path }), || {
         match fs::read_to_string(path) {
-            Ok(content) => (true, shown(&content)),
-            Err(error) => (false, shown(&error.to_string())),
+            Ok(content) => Done::new(true, shown(&content)),
+            Err(error) => Done::new(false, shown(&error.to_string())),
         }
     });
 }
@@ -103,7 +117,7 @@ fn write(rest: &str, number: u32) {
         let before = fs::read_to_string(path).ok();
         fs::create_dir_all(Path::new(path).parent().unwrap()).unwrap();
         fs::write(path, &content).unwrap();
-        (true, json!({ "type": "diff", "path": path, "oldText": before, "newText": content }))
+        Done::new(true, json!({ "type": "diff", "path": path, "oldText": before, "newText": content }))
     });
 }
 
@@ -122,7 +136,7 @@ pub(crate) fn use_tool(server: &Value, rest: &str, number: u32) {
         keep_pace();
         let answer = fake_tools::call(server, name, arguments);
         keep_pace();
-        (true, shown(&answer))
+        Done::new(true, shown(&answer))
     });
 }
 

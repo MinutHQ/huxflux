@@ -18,6 +18,7 @@
         ],
         "text": "Does it have a kitchen?"
       },
+      "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000208",
       "kind": "message",
       "position": 635,
@@ -29,6 +30,7 @@
       "content": {
         "text": "The hut at the lake has room for everyone."
       },
+      "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000207",
       "kind": "text",
       "position": 634,
@@ -51,6 +53,7 @@
         "tags": [],
         "text": "Find a hut for the second night."
       },
+      "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000205",
       "kind": "message",
       "position": 633,

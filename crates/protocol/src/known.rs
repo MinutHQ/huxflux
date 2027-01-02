@@ -118,6 +118,8 @@ pub struct ToolCall {
     pub raw_input: Option<Value>,
     /// What the tool gave back. Each tool has its own form.
     pub raw_output: Option<Value>,
+    /// Of a command that has ended, if the harness says it. 0 means that it worked.
+    pub exit_code: Option<i64>,
 }
 
 /// What a tool call shows. Its `type` says which fields it has: `content` has `content`, and `diff` has `path`,
@@ -160,6 +162,9 @@ pub struct StoredContent {
     pub hash: FileHash,
     pub size: u64,
     pub media_type: String,
+    /// Of a picture, in pixels. To leave room for it before it is loaded.
+    pub width: Option<u32>,
+    pub height: Option<u32>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -203,6 +208,9 @@ pub enum KnownQuestion {
         message: Option<String>,
         /// A JSON Schema for an object with the fields. Each is a text, a number, a boolean or a list of choices.
         schema: Value,
+        /// The names of the fields, in the order to show them in. Empty if an older machine asked.
+        #[serde(default)]
+        fields: Vec<String>,
     },
 }
 

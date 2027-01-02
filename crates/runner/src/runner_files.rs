@@ -118,7 +118,7 @@ pub(crate) async fn share(setup: &Setup, folder: &Path, wanted: &FetchFile) -> R
     }
     let (hash, size) = server(setup)?.upload(&mut File::open(&path).await?).await?;
     // The hub finds out the type itself.
-    Ok(Attachment { hash, name, size, media_type: None })
+    Ok(Attachment::new(hash, name, size))
 }
 
 pub(crate) fn server(setup: &Setup) -> Result<&FileServer> {

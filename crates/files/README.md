@@ -14,6 +14,7 @@ Files that users and agents send each other. [Artifacts](../artifacts) are store
 | `keep_picture` | The same for a small picture that the user uploaded, such as of a bot |
 | `stop_using` | Ends that |
 | `Files::content`, `start_of` | Content for a feature that has checked who asks, and that makes it safe itself |
+| `Pixels` | How wide and high a picture is as it is shown, known from when it arrived |
 | `Files::zip`, `ZipEntry` | Several files as one `.zip`, for a feature that has checked who asks |
 | `attachment` | The header that saves a download under a name |
 | `receive_file` | Saves a whole file that arrives in one request, such as from another system |

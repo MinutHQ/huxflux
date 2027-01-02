@@ -1,6 +1,6 @@
 use huxflux_agents::agent;
 use huxflux_documents::{Kind, LARGEST, merged};
-use huxflux_files::{Files, StoredFile, Who, file_for, save_file, stop_using};
+use huxflux_files::{Files, Who, file_for, save_file, stop_using};
 use huxflux_kernel::{Error, Result};
 use huxflux_policy::{Caller, Subject};
 use huxflux_store::Tx;
@@ -70,10 +70,10 @@ fn entry_of(connection: &Connection, new: &NewVersion, kind: &str, owner: Who) -
     let names = names(&new.files);
     let mut files = Vec::with_capacity(names.len());
     for (name, file) in names.iter().zip(&new.files) {
-        let Some(StoredFile { hash, size, media_type }) = file_for(connection, owner, file.hash)? else {
+        let Some(stored) = file_for(connection, owner, file.hash)? else {
             return Ok(None);
         };
-        files.push(pack(name, &StoredFile { hash, size, media_type }));
+        files.push(pack(name, &stored));
     }
     let entry = match kind_named(kind)?.entry(&files) {
         Ok(entry) => entry,

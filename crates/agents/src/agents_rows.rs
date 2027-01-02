@@ -87,6 +87,8 @@ pub(crate) fn turn_row(row: &Row<'_>) -> rusqlite::Result<Turn> {
         account: id(row, "account")?,
         handover: row.get("handover")?,
         dismissed: row.get("dismissed")?,
+        started_at_ms: row.get("started_at_ms")?,
+        ended_at_ms: row.get("ended_at_ms")?,
         failure: code.zip(message).map(|(code, message)| Failure { code, message }),
     })
 }
@@ -125,6 +127,7 @@ pub(crate) fn entry_row(row: &Row<'_>) -> rusqlite::Result<Entry> {
         id: id(row, "id")?,
         turn: id(row, "turn")?,
         at_ms: row.get("at_ms")?,
+        ended_at_ms: row.get("ended_at_ms")?,
         kind: row.get("kind")?,
         content: json(row, "content")?.unwrap_or_default(),
     })

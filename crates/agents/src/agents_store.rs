@@ -192,12 +192,12 @@ pub(crate) fn turn_stopped_by(
     one(connection, &sql, [command.to_string(), machine.to_string()], turn_row)
 }
 
-pub(crate) fn save_turn(connection: &Connection, turn: &Turn, now_ms: i64) -> Result<()> {
+pub(crate) fn save_turn(connection: &Connection, turn: &Turn) -> Result<()> {
     let failure = turn.failure.as_ref();
     connection.execute(
         "INSERT INTO agents_turns (id, agent, message, state, ended, confirmed, failure_code, failure_message,
              started_at_ms, ended_at_ms)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, iif(?5, ?9, NULL))
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
          ON CONFLICT (id) DO UPDATE SET state = excluded.state, ended = excluded.ended,
          confirmed = excluded.confirmed, failure_code = excluded.failure_code,
          failure_message = excluded.failure_message,
@@ -211,7 +211,8 @@ pub(crate) fn save_turn(connection: &Connection, turn: &Turn, now_ms: i64) -> Re
             turn.confirmed,
             failure.map(|failure| &failure.code),
             failure.map(|failure| &failure.message),
-            now_ms,
+            turn.started_at_ms,
+            turn.ended_at_ms,
         ],
     )?;
     Ok(())

@@ -7,6 +7,7 @@ use huxflux_machines::{Listener, Live, pair_machine};
 use huxflux_policy::Caller;
 use huxflux_store::{Clock, Migration, Replay, Store, Tx};
 use rusqlite::Connection;
+use serde_json::Value;
 use tempfile::TempDir;
 
 use crate::{Runner, new_store};
@@ -79,10 +80,17 @@ impl Hub {
 
     /// The kinds of all events about `topic`, such as `agent:agt_…`.
     pub async fn events_about(&self, topic: &str) -> Vec<String> {
+        self.news_about(topic).await.into_iter().map(|(kind, _)| kind).collect()
+    }
+
+    /// The kind and the data of each event.
+    pub async fn news_about(&self, topic: &str) -> Vec<(String, Value)> {
         match self.store.events_after(0, 10_000).await.unwrap() {
-            Replay::Events(events) => {
-                events.into_iter().filter(|event| event.topic == topic).map(|event| event.kind).collect()
-            }
+            Replay::Events(events) => events
+                .into_iter()
+                .filter(|event| event.topic == topic)
+                .map(|event| (event.kind, event.data))
+                .collect(),
             Replay::Reset => panic!("unexpected reset"),
         }
     }

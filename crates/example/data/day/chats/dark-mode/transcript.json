@@ -5,6 +5,7 @@
       "content": {
         "text": "All tests pass now. A test still expected the earlier color."
       },
+      "ended_at_ms": null,
       "id": "ent_0000000000000000000000000000003e",
       "kind": "text",
       "position": 66,
@@ -23,14 +24,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "git add . && git commit --quiet --message \"Fix the color at night\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "git add . && git commit --quiet --message \"Fix the color at night\"",
         "toolCallId": "call-39"
       },
+      "ended_at_ms": 1773565620000,
       "id": "ent_0000000000000000000000000000003d",
       "kind": "tool_call",
       "position": 64,
@@ -49,14 +55,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"3 tests passed\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "echo \"3 tests passed\"",
         "toolCallId": "call-38"
       },
+      "ended_at_ms": 1773565620000,
       "id": "ent_0000000000000000000000000000003c",
       "kind": "tool_call",
       "position": 62,
@@ -82,6 +93,7 @@
         "title": "Edit src/night.rs",
         "toolCallId": "call-37"
       },
+      "ended_at_ms": 1773565620000,
       "id": "ent_0000000000000000000000000000003b",
       "kind": "tool_call",
       "position": 60,
@@ -100,14 +112,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 1,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"test night ... FAILED: expected 97, got 85\" && exit 1"
+        },
+        "rawOutput": {
+          "exit_code": 1
         },
         "status": "failed",
         "title": "echo \"test night ... FAILED: expected 97, got 85\" && exit 1",
         "toolCallId": "call-36"
       },
+      "ended_at_ms": 1773565620000,
       "id": "ent_0000000000000000000000000000003a",
       "kind": "tool_call",
       "position": 58,
@@ -119,6 +136,7 @@
       "content": {
         "text": "Pull request 41 has a failed check called test."
       },
+      "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000039",
       "kind": "thinking",
       "position": 57,
@@ -138,6 +156,7 @@
         "tags": [],
         "text": "News about pull request #41 \"Add a dark mode\" (huxflux/dark-mode): https://code.example/lantern/lantern-app/pull/41\n- Check \"test\" failed on 00000000"
       },
+      "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000036",
       "kind": "message",
       "position": 56,
@@ -149,6 +168,7 @@
       "content": {
         "text": "The pull request is open: https://code.example/lantern/lantern-app/pull/41"
       },
+      "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000027",
       "kind": "text",
       "position": 47,
@@ -167,14 +187,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "git add . && git commit --quiet --message \"Add a dark mode\" && git log --oneline"
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "git add . && git commit --quiet --message \"Add a dark mode\" && git log --oneline",
         "toolCallId": "call-31"
       },
+      "ended_at_ms": 1773558900000,
       "id": "ent_00000000000000000000000000000026",
       "kind": "tool_call",
       "position": 45,
@@ -194,6 +219,7 @@
         "tags": [],
         "text": "Looks good. Push it and open a pull request."
       },
+      "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000024",
       "kind": "message",
       "position": 44,
@@ -205,6 +231,7 @@
       "content": {
         "text": "## Colors\n\n| Name | Light | Dark |\n|---|---|---|\n| Background | `#ffffff` | `#1c1917` |\n| Text | `#1c1917` | `#fafaf9` |\n\nThe contrast is 16:1 in both, and [the guidelines](https://guidelines.example/contrast) ask for 4.5:1.\n\n```css\n.dark {\n  --background: #1c1917;\n  --text: #fafaf9;\n}\n```"
       },
+      "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000023",
       "kind": "text",
       "position": 43,
@@ -224,6 +251,7 @@
         "tags": [],
         "text": "Which colors did you choose, and why?"
       },
+      "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000021",
       "kind": "message",
       "position": 42,
@@ -235,6 +263,7 @@
       "content": {
         "text": "This is how it looks now. The night is a dark blue, as in your picture."
       },
+      "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000020",
       "kind": "text",
       "position": 41,
@@ -246,12 +275,15 @@
       "content": {
         "file": {
           "hash": "10a12b45a73d989d3ec4ff1b60886cfd3957c37476b9468a58a7f44b57b1770f",
+          "height": 270,
           "media_type": "image/png",
-          "size": 2381
+          "size": 2381,
+          "width": 480
         },
         "mimeType": "image/png",
         "type": "image"
       },
+      "ended_at_ms": null,
       "id": "ent_0000000000000000000000000000001f",
       "kind": "content",
       "position": 40,
@@ -277,6 +309,7 @@
         "title": "Edit src/night.rs",
         "toolCallId": "call-23"
       },
+      "ended_at_ms": 1773558420000,
       "id": "ent_0000000000000000000000000000001e",
       "kind": "tool_call",
       "position": 38,
@@ -288,6 +321,7 @@
       "content": {
         "text": "The sky in the picture is blue and not black."
       },
+      "ended_at_ms": null,
       "id": "ent_0000000000000000000000000000001d",
       "kind": "thinking",
       "position": 37,
@@ -306,14 +340,17 @@
         "files": [
           {
             "hash": "10a12b45a73d989d3ec4ff1b60886cfd3957c37476b9468a58a7f44b57b1770f",
+            "height": 270,
             "media_type": "image/png",
             "name": "map.png",
-            "size": 2381
+            "size": 2381,
+            "width": 480
           }
         ],
         "tags": [],
         "text": "Like this picture, please."
       },
+      "ended_at_ms": null,
       "id": "ent_0000000000000000000000000000001b",
       "kind": "message",
       "position": 36,
@@ -325,6 +362,7 @@
       "content": {
         "text": "Done. The map now gets darker together with the rest of the app."
       },
+      "ended_at_ms": null,
       "id": "ent_0000000000000000000000000000001a",
       "kind": "text",
       "position": 35,
@@ -343,14 +381,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "ls src"
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "ls src",
         "toolCallId": "call-18"
       },
+      "ended_at_ms": 1773558240000,
       "id": "ent_00000000000000000000000000000019",
       "kind": "tool_call",
       "position": 33,
@@ -376,6 +419,7 @@
         "title": "Edit src/night.rs",
         "toolCallId": "call-17"
       },
+      "ended_at_ms": 1773558240000,
       "id": "ent_00000000000000000000000000000018",
       "kind": "tool_call",
       "position": 31,
@@ -387,6 +431,7 @@
       "content": {
         "text": "There is no night mode for the map yet, so I add one."
       },
+      "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000017",
       "kind": "text",
       "position": 30,
@@ -405,14 +450,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 1,
         "kind": "execute",
         "rawInput": {
           "command": "grep -n \"night\" src/map.rs"
+        },
+        "rawOutput": {
+          "exit_code": 1
         },
         "status": "failed",
         "title": "grep -n \"night\" src/map.rs",
         "toolCallId": "call-15"
       },
+      "ended_at_ms": 1773558240000,
       "id": "ent_00000000000000000000000000000016",
       "kind": "tool_call",
       "position": 28,
@@ -439,6 +489,7 @@
         "title": "Read src/map.rs",
         "toolCallId": "call-14"
       },
+      "ended_at_ms": 1773558240000,
       "id": "ent_00000000000000000000000000000015",
       "kind": "tool_call",
       "position": 26,
@@ -450,6 +501,7 @@
       "content": {
         "text": "The tiles are pictures, so a filter is the simplest way."
       },
+      "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000014",
       "kind": "thinking",
       "position": 25,
@@ -469,6 +521,7 @@
         "tags": [],
         "text": "Can the map get darker at night too?"
       },
+      "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000012",
       "kind": "message",
       "position": 24,
@@ -480,6 +533,7 @@
       "content": {
         "text": "The settings page has a dark mode now.\n\n- It follows the system by default.\n- The colors are in `styles/colors.css`.\n- People can choose **System**, **Light** or **Dark**."
       },
+      "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000011",
       "kind": "text",
       "position": 23,
@@ -498,14 +552,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "git status --short"
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "git status --short",
         "toolCallId": "call-8"
       },
+      "ended_at_ms": 1773558000000,
       "id": "ent_00000000000000000000000000000010",
       "kind": "tool_call",
       "position": 20,
@@ -531,6 +590,7 @@
         "title": "Edit src/theme.rs",
         "toolCallId": "call-7"
       },
+      "ended_at_ms": 1773558000000,
       "id": "ent_0000000000000000000000000000000f",
       "kind": "tool_call",
       "position": 18,
@@ -556,6 +616,7 @@
         "title": "Edit styles/colors.css",
         "toolCallId": "call-5"
       },
+      "ended_at_ms": 1773558000000,
       "id": "ent_0000000000000000000000000000000e",
       "kind": "tool_call",
       "position": 15,
@@ -582,6 +643,7 @@
         "title": "Read styles/colors.css",
         "toolCallId": "call-3"
       },
+      "ended_at_ms": 1773558000000,
       "id": "ent_0000000000000000000000000000000d",
       "kind": "tool_call",
       "position": 12,
@@ -609,6 +671,7 @@
           }
         ]
       },
+      "ended_at_ms": null,
       "id": "ent_0000000000000000000000000000000c",
       "kind": "plan",
       "position": 11,
@@ -620,6 +683,7 @@
       "content": {
         "text": "The colors are all in one file, so the change can stay small."
       },
+      "ended_at_ms": null,
       "id": "ent_0000000000000000000000000000000b",
       "kind": "thinking",
       "position": 10,
@@ -639,6 +703,7 @@
         "tags": [],
         "text": "Add a dark mode to the settings page. Follow the system by default."
       },
+      "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000009",
       "kind": "message",
       "position": 9,

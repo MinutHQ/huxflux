@@ -262,9 +262,42 @@ pub struct Entry {
     pub turn: TurnId,
     /// When it began. Missing for what an earlier version of the hub saved.
     pub at_ms: Option<i64>,
+    /// When the tool was done, for a `tool_call` that has finished or failed.
+    pub ended_at_ms: Option<i64>,
     /// `KnownEntry` has the kinds and what each has as `content`. Ignore those that you don't know.
     pub kind: String,
     pub content: Value,
+}
+
+/// One turn of a chat: the agent works until it is done, or needs a new message.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, ToSchema)]
+pub struct ChatTurn {
+    pub id: TurnId,
+    /// The message that began it.
+    pub message: EntryId,
+    pub state: TurnState,
+    /// Why it failed.
+    pub failure: Option<Failure>,
+    /// The user has seen the failure, and leaves it as it is.
+    pub dismissed: bool,
+    /// With getting its folder ready. Missing if an earlier version saved it, or if it was copied from another chat.
+    pub started_at_ms: Option<i64>,
+    /// Missing while it goes on. The time in between includes waiting for the user.
+    pub ended_at_ms: Option<i64>,
+}
+
+impl From<Turn> for ChatTurn {
+    fn from(turn: Turn) -> Self {
+        Self {
+            id: turn.id,
+            message: turn.message,
+            state: turn.state,
+            failure: turn.failure,
+            dismissed: turn.dismissed,
+            started_at_ms: turn.started_at_ms,
+            ended_at_ms: turn.ended_at_ms,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -297,6 +330,8 @@ pub(crate) struct Turn {
     pub(crate) handover: bool,
     pub(crate) failure: Option<Failure>,
     pub(crate) dismissed: bool,
+    pub(crate) started_at_ms: Option<i64>,
+    pub(crate) ended_at_ms: Option<i64>,
 }
 
 impl AgentRecord {

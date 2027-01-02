@@ -13,7 +13,11 @@ pub(crate) fn follow(entries: &mut Vec<Value>, event: &Value) {
     let known = entries.iter_mut().find(|entry| entry["id"] == data["id"]);
     match (event["type"].as_str().unwrap(), known) {
         ("entry.added", None) => entries.push(data.clone()),
-        ("entry.changed", Some(entry)) => entry["content"] = data["content"].clone(),
+        ("entry.changed", Some(entry)) => {
+            for field in ["content", "ended_at_ms"] {
+                entry[field] = data[field].clone();
+            }
+        }
         ("entry.text", Some(entry)) => {
             let text = entry["content"]["text"].as_str().unwrap().to_owned();
             entry["content"]["text"] = json!(text + data["text"].as_str().unwrap());

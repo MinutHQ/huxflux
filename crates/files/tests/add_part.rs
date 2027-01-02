@@ -1,3 +1,4 @@
+use huxflux_files::{Pixels, Who, file_for};
 use huxflux_kernel::FileHash;
 
 use crate::support::hub;
@@ -57,4 +58,17 @@ async fn a_part_has_a_maximum_size() {
     hub.start(&hub.user, hash, content.len() as u64).await.unwrap();
     let range = format!("bytes 0-{}/{}", content.len() - 1, content.len());
     assert_eq!(hub.send(&hub.user, hash, &range, &content).await, Err("part_too_large".into()));
+}
+
+#[tokio::test]
+async fn a_picture_that_comes_in_parts_has_its_size() {
+    let hub = hub().await;
+    let content = b"GIF89a\x80\x02\xe0\x01 and the rest";
+    let hash = FileHash::of(content);
+    hub.start(&hub.user, hash, 23).await.unwrap();
+    hub.send(&hub.user, hash, "bytes 0-6/23", &content[..7]).await.unwrap();
+    hub.send(&hub.user, hash, "bytes 7-22/23", &content[7..]).await.unwrap();
+    let file = hub.inner.read(move |connection| file_for(connection, Who::User, hash)).await.unwrap();
+    assert_eq!(file.media_type.as_deref(), Some("image/gif"));
+    assert_eq!(file.pixels, Some(Pixels { width: 640, height: 480 }));
 }

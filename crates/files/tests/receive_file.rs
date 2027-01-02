@@ -2,7 +2,7 @@ use std::{io, sync::Arc};
 
 use axum::body::Body;
 use futures_util::{future::join_all, stream};
-use huxflux_files::{Who, receive_file};
+use huxflux_files::{Pixels, Who, file_for, receive_file};
 use huxflux_kernel::FileHash;
 use tokio::sync::Barrier;
 
@@ -63,4 +63,14 @@ async fn only_what_was_announced_is_accepted() {
     assert_eq!(receive(&hub, b"", hash, u64::MAX, 0).await, Err("file_too_large".into()));
     receive(&hub, b"hello", hash, 5, 5).await.unwrap();
     receive(&hub, b"", FileHash::of(b""), 0, 0).await.unwrap();
+}
+
+#[tokio::test]
+async fn a_picture_has_its_size() {
+    let hub = hub().await;
+    let content = b"GIF89a\x80\x02\xe0\x01 and the rest";
+    let hash = FileHash::of(content);
+    receive(&hub, content, hash, content.len() as u64, usize::MAX).await.unwrap();
+    let file = hub.inner.read(move |connection| file_for(connection, Who::User, hash)).await.unwrap();
+    assert_eq!(file.pixels, Some(Pixels { width: 640, height: 480 }));
 }

@@ -169,7 +169,7 @@ async fn sending_twice_with_one_key_sends_once() {
 async fn files_reach_the_machine_of_the_agent_and_no_other() {
     let hub = hub();
     let (agent, mut runner) = ready_agent(&hub).await;
-    let hash = upload(&hub, b"GIF89a", Who::User).await;
+    let hash = upload(&hub, b"GIF89a\x02\0\x03\0", Who::User).await;
     let files = vec![NewAttachment { hash, name: " a.gif ".into() }];
     let new = NewMessage { files, key: Some("k".into()), ..NewMessage::default() };
     let twice = [new.clone(), new.clone()];
@@ -181,7 +181,8 @@ async fn files_reach_the_machine_of_the_agent_and_no_other() {
     assert_eq!(refused.unwrap_err().code(), "key_reused");
 
     let (command, start) = next_start(&mut runner).await;
-    let expected = Attachment { hash, name: "a.gif".into(), size: 6, media_type: Some("image/gif".into()) };
+    let (media_type, width, height) = (Some("image/gif".into()), Some(2), Some(3));
+    let expected = Attachment { media_type, width, height, ..Attachment::new(hash, "a.gif", 10) };
     assert_eq!((start.message.text.as_str(), start.message.files), ("", vec![expected.clone()]));
     let machine = load(&hub, agent).await.machine;
     assert!(can_read(&hub, Who::Machine(machine), hash).await);

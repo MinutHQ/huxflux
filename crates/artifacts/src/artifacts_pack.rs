@@ -68,7 +68,8 @@ mod tests {
     fn a_file_is_only_a_picture_if_its_content_is_one() {
         let packed = |name: &str, media_type: Option<&str>| {
             let hash = FileHash::of(b"");
-            pack(name, &StoredFile { hash, size: 1, media_type: media_type.map(Into::into) }).media_type
+            pack(name, &StoredFile { hash, size: 1, media_type: media_type.map(Into::into), pixels: None })
+                .media_type
         };
         assert_eq!(packed("a.png", None), "application/octet-stream");
         assert_eq!(packed("a.png", Some("image/jpeg")), "image/jpeg");

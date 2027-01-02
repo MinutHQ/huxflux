@@ -118,6 +118,8 @@ pub(crate) fn start_turn(tx: &mut Tx<'_>, agent: &AgentRecord, message: &Message
         handover: false,
         failure: None,
         dismissed: false,
+        started_at_ms: Some(tx.now().as_millisecond()),
+        ended_at_ms: None,
     };
     work_goes_on(tx, agent.id)?;
     save_and_publish(tx, &turn)?;
@@ -305,8 +307,9 @@ fn apply(tx: &mut Tx<'_>, turn: &Turn, change: Change, failure: Option<Failure>)
     let confirmed = turn.confirmed || change == Change::Confirmed;
     let failure = failure.filter(|_| state == TurnState::Failed);
     let changed = state != turn.state;
-    let turn = Turn { state, confirmed, failure, ..turn.clone() };
-    agents_store::save_turn(tx.connection(), &turn, tx.now().as_millisecond())?;
+    let ended_at_ms = state.has_ended().then(|| tx.now().as_millisecond());
+    let turn = Turn { state, confirmed, failure, ended_at_ms, ..turn.clone() };
+    agents_store::save_turn(tx.connection(), &turn)?;
     if changed {
         publish(tx, &turn)?;
     }
@@ -359,7 +362,7 @@ fn settle_messages(tx: &mut Tx<'_>, turn: &Turn) -> Result<()> {
 }
 
 fn save_and_publish(tx: &mut Tx<'_>, turn: &Turn) -> Result<()> {
-    agents_store::save_turn(tx.connection(), turn, tx.now().as_millisecond())?;
+    agents_store::save_turn(tx.connection(), turn)?;
     publish(tx, turn)
 }
 
@@ -367,6 +370,6 @@ fn publish(tx: &mut Tx<'_>, turn: &Turn) -> Result<()> {
     tx.publish(NewEvent::new(
         format!("agent:{}", turn.agent),
         None,
-        &AgentEvent::TurnChanged { id: turn.id, state: turn.state, failure: turn.failure.clone() },
+        &AgentEvent::TurnChanged(turn.clone().into()),
     )?)
 }

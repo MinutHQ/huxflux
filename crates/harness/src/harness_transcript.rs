@@ -6,7 +6,10 @@ use huxflux_kernel::{CommandId, EntryId, Error, RequestId};
 use huxflux_protocol::{ItemKind, LimitPool, TokenUse};
 use serde_json::{Map, Value, json};
 
-use crate::harness_usage::{Context, TOKEN_USAGE, context, tokens};
+use crate::{
+    harness_exit::exit_code,
+    harness_usage::{Context, TOKEN_USAGE, context, tokens},
+};
 
 #[derive(Debug)]
 pub enum Output {
@@ -68,10 +71,10 @@ struct OpenText {
 impl Transcript {
     pub(crate) fn read(&mut self, mut update: Value) -> Option<Output> {
         let kind = update.get("sessionUpdate")?.as_str()?.to_owned();
-        if let Some(fields) = update.as_object_mut() {
+        let meta = update.as_object_mut().and_then(|fields| {
             fields.remove("sessionUpdate");
-            fields.remove("_meta");
-        }
+            fields.remove("_meta")
+        });
         if kind == "cursor_update" {
             // One from before the first words is about what came before this turn.
             let can_fork =
@@ -89,7 +92,7 @@ impl Transcript {
         match kind.as_str() {
             "agent_message_chunk" => self.chunk(ItemKind::Text, &mut update),
             "agent_thought_chunk" => self.chunk(ItemKind::Thinking, &mut update),
-            "tool_call" | "tool_call_update" => self.tool_call(update),
+            "tool_call" | "tool_call_update" => self.tool_call(update, meta.as_ref()),
             "plan" => {
                 let id = *self.plan.get_or_insert_with(EntryId::generate);
                 Some(Output::Entry { id, kind: ItemKind::Plan, content: update })
@@ -127,7 +130,7 @@ impl Transcript {
     }
 
     /// Updates contain only what changed, but each item we pass on is complete.
-    fn tool_call(&mut self, update: Value) -> Option<Output> {
+    fn tool_call(&mut self, update: Value, meta: Option<&Value>) -> Option<Output> {
         let call = update.get("toolCallId")?.as_str()?.to_owned();
         let Value::Object(update) = update else { return None };
         let (id, known) = self.tool_calls.entry(call).or_insert_with(|| {
@@ -135,6 +138,9 @@ impl Transcript {
             (EntryId::generate(), Map::new())
         });
         known.extend(update.into_iter().filter(|(_, value)| !value.is_null()));
+        if let Some(code) = exit_code(known, meta) {
+            known.insert("exitCode".into(), code.into());
+        }
         Some(Output::Entry { id: *id, kind: ItemKind::ToolCall, content: Value::Object(known.clone()) })
     }
 
@@ -206,13 +212,15 @@ mod tests {
             json!({ "sessionUpdate": "tool_call", "toolCallId": "1", "title": "Read", "status": "pending" }),
             json!({ "sessionUpdate": "tool_call", "toolCallId": "2", "title": "Write", "status": "pending" }),
             json!({ "sessionUpdate": "tool_call_update", "toolCallId": "1", "status": "completed", "title": null }),
-            json!({ "sessionUpdate": "tool_call_update", "toolCallId": "3", "status": "completed" }),
+            json!({ "sessionUpdate": "tool_call_update", "toolCallId": "3", "status": "completed",
+                "_meta": { "terminal_exit": { "exit_code": 0 } } }),
+            json!({ "sessionUpdate": "tool_call_update", "toolCallId": "3", "title": "Run" }),
         ]);
         let shown: Vec<_> = entries.into_iter().map(|(_, _, content)| content).collect();
         let expected = [
             json!({ "toolCallId": "1", "title": "Read", "status": "completed" }),
             json!({ "toolCallId": "2", "title": "Write", "status": "pending" }),
-            json!({ "toolCallId": "3", "status": "completed" }),
+            json!({ "toolCallId": "3", "status": "completed", "title": "Run", "exitCode": 0 }),
         ];
         assert_eq!(shown, expected);
     }

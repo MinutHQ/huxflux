@@ -11,6 +11,9 @@ pub(crate) const NOT_FOUND: i64 = -32002;
 pub(crate) const USAGE_LIMIT: i64 = -32003;
 pub(crate) const UNKNOWN_METHOD: i64 = -32601;
 
+/// The agent asks the user to fill something in.
+pub(crate) const FORM: &str = "elicitation/create";
+
 /// Adds a message to the running turn. Not in ACP yet, but the adapters for Claude, Codex and Pi share it.
 pub(crate) const STEER: &str = "_session/steering";
 

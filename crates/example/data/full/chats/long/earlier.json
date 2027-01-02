@@ -5,6 +5,7 @@
       "content": {
         "text": "File 20 is done. It had 20 old calls, and now has none."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000fd",
       "kind": "text",
       "position": 257,
@@ -23,14 +24,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"20 of 70\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "echo \"20 of 70\"",
         "toolCallId": "call-80"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000fc",
       "kind": "tool_call",
       "position": 255,
@@ -57,6 +63,7 @@
         "title": "Read src/sync.rs",
         "toolCallId": "call-79"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000fb",
       "kind": "tool_call",
       "position": 253,
@@ -68,6 +75,7 @@
       "content": {
         "text": "File 20 of 70 still uses the old way."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000fa",
       "kind": "thinking",
       "position": 252,
@@ -79,6 +87,7 @@
       "content": {
         "text": "File 19 is done. It had 19 old calls, and now has none."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000f9",
       "kind": "text",
       "position": 251,
@@ -97,14 +106,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"19 of 70\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "echo \"19 of 70\"",
         "toolCallId": "call-76"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000f8",
       "kind": "tool_call",
       "position": 249,
@@ -131,6 +145,7 @@
         "title": "Read src/sync.rs",
         "toolCallId": "call-75"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000f7",
       "kind": "tool_call",
       "position": 247,
@@ -142,6 +157,7 @@
       "content": {
         "text": "File 19 of 70 still uses the old way."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000f6",
       "kind": "thinking",
       "position": 246,
@@ -153,6 +169,7 @@
       "content": {
         "text": "File 18 is done. It had 18 old calls, and now has none."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000f5",
       "kind": "text",
       "position": 245,
@@ -171,14 +188,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"18 of 70\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "echo \"18 of 70\"",
         "toolCallId": "call-72"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000f4",
       "kind": "tool_call",
       "position": 243,
@@ -205,6 +227,7 @@
         "title": "Read src/sync.rs",
         "toolCallId": "call-71"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000f3",
       "kind": "tool_call",
       "position": 241,
@@ -216,6 +239,7 @@
       "content": {
         "text": "File 18 of 70 still uses the old way."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000f2",
       "kind": "thinking",
       "position": 240,
@@ -227,6 +251,7 @@
       "content": {
         "text": "File 17 is done. It had 17 old calls, and now has none."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000f1",
       "kind": "text",
       "position": 239,
@@ -245,14 +270,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"17 of 70\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "echo \"17 of 70\"",
         "toolCallId": "call-68"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000f0",
       "kind": "tool_call",
       "position": 237,
@@ -279,6 +309,7 @@
         "title": "Read src/sync.rs",
         "toolCallId": "call-67"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000ef",
       "kind": "tool_call",
       "position": 235,
@@ -290,6 +321,7 @@
       "content": {
         "text": "File 17 of 70 still uses the old way."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000ee",
       "kind": "thinking",
       "position": 234,
@@ -301,6 +333,7 @@
       "content": {
         "text": "File 16 is done. It had 16 old calls, and now has none."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000ed",
       "kind": "text",
       "position": 233,
@@ -319,14 +352,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"16 of 70\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "echo \"16 of 70\"",
         "toolCallId": "call-64"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000ec",
       "kind": "tool_call",
       "position": 231,
@@ -353,6 +391,7 @@
         "title": "Read src/sync.rs",
         "toolCallId": "call-63"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000eb",
       "kind": "tool_call",
       "position": 229,
@@ -364,6 +403,7 @@
       "content": {
         "text": "File 16 of 70 still uses the old way."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000ea",
       "kind": "thinking",
       "position": 228,
@@ -375,6 +415,7 @@
       "content": {
         "text": "File 15 is done. It had 15 old calls, and now has none."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000e9",
       "kind": "text",
       "position": 227,
@@ -393,14 +434,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"15 of 70\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "echo \"15 of 70\"",
         "toolCallId": "call-60"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000e8",
       "kind": "tool_call",
       "position": 225,
@@ -427,6 +473,7 @@
         "title": "Read src/sync.rs",
         "toolCallId": "call-59"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000e7",
       "kind": "tool_call",
       "position": 223,
@@ -438,6 +485,7 @@
       "content": {
         "text": "File 15 of 70 still uses the old way."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000e6",
       "kind": "thinking",
       "position": 222,
@@ -449,6 +497,7 @@
       "content": {
         "text": "File 14 is done. It had 14 old calls, and now has none."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000e5",
       "kind": "text",
       "position": 221,
@@ -467,14 +516,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"14 of 70\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "echo \"14 of 70\"",
         "toolCallId": "call-56"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000e4",
       "kind": "tool_call",
       "position": 219,
@@ -501,6 +555,7 @@
         "title": "Read src/sync.rs",
         "toolCallId": "call-55"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000e3",
       "kind": "tool_call",
       "position": 217,
@@ -512,6 +567,7 @@
       "content": {
         "text": "File 14 of 70 still uses the old way."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000e2",
       "kind": "thinking",
       "position": 216,
@@ -523,6 +579,7 @@
       "content": {
         "text": "File 13 is done. It had 13 old calls, and now has none."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000e1",
       "kind": "text",
       "position": 215,
@@ -541,14 +598,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"13 of 70\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "echo \"13 of 70\"",
         "toolCallId": "call-52"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000e0",
       "kind": "tool_call",
       "position": 213,
@@ -575,6 +637,7 @@
         "title": "Read src/sync.rs",
         "toolCallId": "call-51"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000df",
       "kind": "tool_call",
       "position": 211,
@@ -586,6 +649,7 @@
       "content": {
         "text": "File 13 of 70 still uses the old way."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000de",
       "kind": "thinking",
       "position": 210,
@@ -597,6 +661,7 @@
       "content": {
         "text": "File 12 is done. It had 12 old calls, and now has none."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000dd",
       "kind": "text",
       "position": 209,
@@ -615,14 +680,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"12 of 70\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "echo \"12 of 70\"",
         "toolCallId": "call-48"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000dc",
       "kind": "tool_call",
       "position": 207,
@@ -649,6 +719,7 @@
         "title": "Read src/sync.rs",
         "toolCallId": "call-47"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000db",
       "kind": "tool_call",
       "position": 205,
@@ -660,6 +731,7 @@
       "content": {
         "text": "File 12 of 70 still uses the old way."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000da",
       "kind": "thinking",
       "position": 204,
@@ -671,6 +743,7 @@
       "content": {
         "text": "File 11 is done. It had 11 old calls, and now has none."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000d9",
       "kind": "text",
       "position": 203,
@@ -689,14 +762,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"11 of 70\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "echo \"11 of 70\"",
         "toolCallId": "call-44"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000d8",
       "kind": "tool_call",
       "position": 201,
@@ -723,6 +801,7 @@
         "title": "Read src/sync.rs",
         "toolCallId": "call-43"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000d7",
       "kind": "tool_call",
       "position": 199,
@@ -734,6 +813,7 @@
       "content": {
         "text": "File 11 of 70 still uses the old way."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000d6",
       "kind": "thinking",
       "position": 198,
@@ -745,6 +825,7 @@
       "content": {
         "text": "File 10 is done. It had 10 old calls, and now has none."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000d5",
       "kind": "text",
       "position": 197,
@@ -763,14 +844,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"10 of 70\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "echo \"10 of 70\"",
         "toolCallId": "call-40"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000d4",
       "kind": "tool_call",
       "position": 195,
@@ -797,6 +883,7 @@
         "title": "Read src/sync.rs",
         "toolCallId": "call-39"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000d3",
       "kind": "tool_call",
       "position": 193,
@@ -808,6 +895,7 @@
       "content": {
         "text": "File 10 of 70 still uses the old way."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000d2",
       "kind": "thinking",
       "position": 192,
@@ -819,6 +907,7 @@
       "content": {
         "text": "File 9 is done. It had 9 old calls, and now has none."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000d1",
       "kind": "text",
       "position": 191,
@@ -837,14 +926,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"9 of 70\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "echo \"9 of 70\"",
         "toolCallId": "call-36"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000d0",
       "kind": "tool_call",
       "position": 189,
@@ -871,6 +965,7 @@
         "title": "Read src/sync.rs",
         "toolCallId": "call-35"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000cf",
       "kind": "tool_call",
       "position": 187,
@@ -882,6 +977,7 @@
       "content": {
         "text": "File 9 of 70 still uses the old way."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000ce",
       "kind": "thinking",
       "position": 186,
@@ -893,6 +989,7 @@
       "content": {
         "text": "File 8 is done. It had 8 old calls, and now has none."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000cd",
       "kind": "text",
       "position": 185,
@@ -911,14 +1008,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"8 of 70\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "echo \"8 of 70\"",
         "toolCallId": "call-32"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000cc",
       "kind": "tool_call",
       "position": 183,
@@ -945,6 +1047,7 @@
         "title": "Read src/sync.rs",
         "toolCallId": "call-31"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000cb",
       "kind": "tool_call",
       "position": 181,
@@ -956,6 +1059,7 @@
       "content": {
         "text": "File 8 of 70 still uses the old way."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000ca",
       "kind": "thinking",
       "position": 180,
@@ -967,6 +1071,7 @@
       "content": {
         "text": "File 7 is done. It had 7 old calls, and now has none."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000c9",
       "kind": "text",
       "position": 179,
@@ -985,14 +1090,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"7 of 70\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "echo \"7 of 70\"",
         "toolCallId": "call-28"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000c8",
       "kind": "tool_call",
       "position": 177,
@@ -1019,6 +1129,7 @@
         "title": "Read src/sync.rs",
         "toolCallId": "call-27"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000c7",
       "kind": "tool_call",
       "position": 175,
@@ -1030,6 +1141,7 @@
       "content": {
         "text": "File 7 of 70 still uses the old way."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000c6",
       "kind": "thinking",
       "position": 174,
@@ -1041,6 +1153,7 @@
       "content": {
         "text": "File 6 is done. It had 6 old calls, and now has none."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000c5",
       "kind": "text",
       "position": 173,
@@ -1059,14 +1172,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"6 of 70\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "echo \"6 of 70\"",
         "toolCallId": "call-24"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000c4",
       "kind": "tool_call",
       "position": 171,
@@ -1093,6 +1211,7 @@
         "title": "Read src/sync.rs",
         "toolCallId": "call-23"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000c3",
       "kind": "tool_call",
       "position": 169,
@@ -1104,6 +1223,7 @@
       "content": {
         "text": "File 6 of 70 still uses the old way."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000c2",
       "kind": "thinking",
       "position": 168,
@@ -1115,6 +1235,7 @@
       "content": {
         "text": "File 5 is done. It had 5 old calls, and now has none."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000c1",
       "kind": "text",
       "position": 167,
@@ -1133,14 +1254,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"5 of 70\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "echo \"5 of 70\"",
         "toolCallId": "call-20"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000c0",
       "kind": "tool_call",
       "position": 165,
@@ -1167,6 +1293,7 @@
         "title": "Read src/sync.rs",
         "toolCallId": "call-19"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000bf",
       "kind": "tool_call",
       "position": 163,
@@ -1178,6 +1305,7 @@
       "content": {
         "text": "File 5 of 70 still uses the old way."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000be",
       "kind": "thinking",
       "position": 162,
@@ -1189,6 +1317,7 @@
       "content": {
         "text": "File 4 is done. It had 4 old calls, and now has none."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000bd",
       "kind": "text",
       "position": 161,
@@ -1207,14 +1336,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"4 of 70\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "echo \"4 of 70\"",
         "toolCallId": "call-16"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000bc",
       "kind": "tool_call",
       "position": 159,
@@ -1241,6 +1375,7 @@
         "title": "Read src/sync.rs",
         "toolCallId": "call-15"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000bb",
       "kind": "tool_call",
       "position": 157,
@@ -1252,6 +1387,7 @@
       "content": {
         "text": "File 4 of 70 still uses the old way."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000ba",
       "kind": "thinking",
       "position": 156,
@@ -1263,6 +1399,7 @@
       "content": {
         "text": "File 3 is done. It had 3 old calls, and now has none."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000b9",
       "kind": "text",
       "position": 155,
@@ -1281,14 +1418,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"3 of 70\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "echo \"3 of 70\"",
         "toolCallId": "call-12"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000b8",
       "kind": "tool_call",
       "position": 153,
@@ -1315,6 +1457,7 @@
         "title": "Read src/sync.rs",
         "toolCallId": "call-11"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000b7",
       "kind": "tool_call",
       "position": 151,
@@ -1326,6 +1469,7 @@
       "content": {
         "text": "File 3 of 70 still uses the old way."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000b6",
       "kind": "thinking",
       "position": 150,
@@ -1337,6 +1481,7 @@
       "content": {
         "text": "File 2 is done. It had 2 old calls, and now has none."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000b5",
       "kind": "text",
       "position": 149,
@@ -1355,14 +1500,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"2 of 70\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "echo \"2 of 70\"",
         "toolCallId": "call-8"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000b4",
       "kind": "tool_call",
       "position": 147,
@@ -1389,6 +1539,7 @@
         "title": "Read src/sync.rs",
         "toolCallId": "call-7"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000b3",
       "kind": "tool_call",
       "position": 145,
@@ -1400,6 +1551,7 @@
       "content": {
         "text": "File 2 of 70 still uses the old way."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000b2",
       "kind": "thinking",
       "position": 144,
@@ -1411,6 +1563,7 @@
       "content": {
         "text": "File 1 is done. It had 1 old calls, and now has none."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000b1",
       "kind": "text",
       "position": 143,
@@ -1429,14 +1582,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"1 of 70\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "echo \"1 of 70\"",
         "toolCallId": "call-4"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000b0",
       "kind": "tool_call",
       "position": 141,
@@ -1463,6 +1621,7 @@
         "title": "Read src/sync.rs",
         "toolCallId": "call-3"
       },
+      "ended_at_ms": 1773568264000,
       "id": "ent_000000000000000000000000000000af",
       "kind": "tool_call",
       "position": 139,
@@ -1474,6 +1633,7 @@
       "content": {
         "text": "File 1 of 70 still uses the old way."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000ae",
       "kind": "thinking",
       "position": 138,
@@ -1485,6 +1645,7 @@
       "content": {
         "text": "I go through the files one by one."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000ad",
       "kind": "text",
       "position": 137,
@@ -1504,6 +1665,7 @@
         "tags": [],
         "text": "Go through all files and clean up the old sync code."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000000ab",
       "kind": "message",
       "position": 136,

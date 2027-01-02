@@ -218,6 +218,17 @@ async fn a_form_can_be_filled_in_or_declined() {
 }
 
 #[tokio::test]
+async fn the_fields_of_a_form_come_in_the_order_of_the_agent() {
+    let mut talk = talk("").await;
+    talk.session.prompt("fill A new hike; Name; Distance; A note").await.unwrap();
+    let (question, content) = talk.question().await;
+    assert_eq!(content["fields"], json!(["name", "distance", "a_note"]));
+    assert_eq!(content["schema"]["properties"]["a_note"]["title"], "A note");
+    talk.session.answer(question, &json!({ "content": null })).await.unwrap();
+    talk.rest().await;
+}
+
+#[tokio::test]
 async fn a_question_can_be_withdrawn() {
     let mut talk = talk("").await;
     talk.session.prompt("withdraw Delete?\nsay ok").await.unwrap();

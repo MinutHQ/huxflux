@@ -114,7 +114,11 @@ impl Agent {
     }
 
     pub(crate) fn send(message: &Value) {
-        writeln!(stdout(), "{message}").unwrap();
+        Self::send_line(&message.to_string());
+    }
+
+    pub(crate) fn send_line(line: &str) {
+        writeln!(stdout(), "{line}").unwrap();
     }
 
     pub(crate) fn reply(id: &Value, result: &Value) {
@@ -304,6 +308,10 @@ impl Agent {
                 }
                 "form" => {
                     self.request("elicitation/create", &fake_abilities::form(rest));
+                    self.hear("answer")
+                }
+                "fill" => {
+                    self.request_as_written("elicitation/create", &fake_abilities::fields(rest));
                     self.hear("answer")
                 }
                 "choose" => {

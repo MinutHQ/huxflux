@@ -87,6 +87,13 @@ impl Agent {
         Self::send(&json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }));
     }
 
+    /// `params` are sent exactly as they are.
+    pub(crate) fn request_as_written(&mut self, method: &str, params: &str) {
+        self.requests += 1;
+        let id = format!("ask-{}", self.requests);
+        Self::send_line(&format!(r#"{{"jsonrpc":"2.0","id":"{id}","method":"{method}","params":{params}}}"#));
+    }
+
     pub(crate) fn ask_permission_only(&mut self, title: &str) {
         self.request("session/request_permission", &fake_abilities::permission(title));
     }

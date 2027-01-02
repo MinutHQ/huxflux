@@ -1,7 +1,10 @@
 use huxflux_kernel::{FileHash, Result};
 use rusqlite::{Connection, OptionalExtension, Row, params, types::Type};
 
-use crate::files_model::{StoredFile, Who};
+use crate::{
+    files_model::{StoredFile, Who},
+    files_pictures::Pixels,
+};
 
 fn file_row(row: &Row<'_>) -> rusqlite::Result<StoredFile> {
     let hash: String = row.get("hash")?;
@@ -10,6 +13,10 @@ fn file_row(row: &Row<'_>) -> rusqlite::Result<StoredFile> {
         hash: hash.parse().map_err(broken)?,
         size: row.get("size")?,
         media_type: row.get("media_type")?,
+        pixels: row
+            .get::<_, Option<u32>>("width")?
+            .zip(row.get("height")?)
+            .map(|(width, height)| Pixels { width, height }),
     })
 }
 
@@ -27,9 +34,10 @@ pub(crate) fn file_for(connection: &Connection, who: Who, hash: FileHash) -> Res
 
 pub(crate) fn add_file(connection: &Connection, file: &StoredFile, now_ms: i64) -> Result<()> {
     connection.execute(
-        "INSERT INTO files (hash, size, media_type, touched_at_ms) VALUES (?1, ?2, ?3, ?4)
+        "INSERT INTO files (hash, size, media_type, touched_at_ms, width, height) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
          ON CONFLICT DO UPDATE SET touched_at_ms = excluded.touched_at_ms",
-        params![file.hash.to_string(), file.size, file.media_type, now_ms],
+        params![file.hash.to_string(), file.size, file.media_type, now_ms, file.pixels.map(|size| size.width),
+            file.pixels.map(|size| size.height)],
     )?;
     Ok(())
 }

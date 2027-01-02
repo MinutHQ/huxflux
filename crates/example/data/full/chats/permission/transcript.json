@@ -12,14 +12,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "echo \"12 demo hikes\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "echo \"12 demo hikes\"",
         "toolCallId": "call-1"
       },
+      "ended_at_ms": 1773570064000,
       "id": "ent_000000000000000000000000000001de",
       "kind": "tool_call",
       "position": 583,
@@ -39,6 +44,7 @@
         "tags": [],
         "text": "Delete the demo data, we don't need it any more."
       },
+      "ended_at_ms": null,
       "id": "ent_000000000000000000000000000001dc",
       "kind": "message",
       "position": 582,

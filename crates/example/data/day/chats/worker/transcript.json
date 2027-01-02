@@ -5,6 +5,7 @@
       "content": {
         "text": "Map tiles can be saved now."
       },
+      "ended_at_ms": null,
       "id": "ent_0000000000000000000000000000007d",
       "kind": "text",
       "position": 104,
@@ -32,6 +33,7 @@
         "title": "save_task",
         "toolCallId": "call-7"
       },
+      "ended_at_ms": 1773566100000,
       "id": "ent_0000000000000000000000000000007a",
       "kind": "tool_call",
       "position": 102,
@@ -50,14 +52,19 @@
             "type": "content"
           }
         ],
+        "exitCode": 0,
         "kind": "execute",
         "rawInput": {
           "command": "git add . && git commit --quiet --message \"Save map tiles\""
+        },
+        "rawOutput": {
+          "exit_code": 0
         },
         "status": "completed",
         "title": "git add . && git commit --quiet --message \"Save map tiles\"",
         "toolCallId": "call-4"
       },
+      "ended_at_ms": 1773566100000,
       "id": "ent_00000000000000000000000000000079",
       "kind": "tool_call",
       "position": 100,
@@ -83,6 +90,7 @@
         "title": "Edit src/tiles.rs",
         "toolCallId": "call-3"
       },
+      "ended_at_ms": 1773566100000,
       "id": "ent_00000000000000000000000000000078",
       "kind": "tool_call",
       "position": 98,
@@ -109,6 +117,7 @@
         "title": "Read src/map.rs",
         "toolCallId": "call-2"
       },
+      "ended_at_ms": 1773566100000,
       "id": "ent_00000000000000000000000000000077",
       "kind": "tool_call",
       "position": 96,
@@ -128,6 +137,7 @@
         "tags": [],
         "text": "Save map tiles on the phone\n\nKeep the tiles of a region in a file.\n\nThis is a task in Huxflux. When it is finished or you are stuck, say so with `save_task`."
       },
+      "ended_at_ms": null,
       "id": "ent_0000000000000000000000000000006c",
       "kind": "message",
       "position": 90,

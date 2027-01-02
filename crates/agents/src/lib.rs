@@ -69,7 +69,9 @@ mod agents_tags_flow;
 mod agents_tags_http;
 mod agents_tags_store;
 mod agents_tools;
+mod agents_transcript_http;
 mod agents_turn;
+mod agents_turns_store;
 mod agents_usage;
 mod agents_usage_flow;
 mod agents_usage_service;
@@ -137,8 +139,8 @@ pub use agents_events::AgentEvent;
 pub use agents_http::{machine_routes, routes};
 pub use agents_limits::{Limits, Tokens, busy_workers, check_room, limits, tokens_of_project};
 pub use agents_model::{
-    Agent, AgentFile, Delivery, Entry, LastTurn, Message, MessageState, NewAgent, NewAttachment, NewMessage,
-    Question, Settings, TurnResult,
+    Agent, AgentFile, ChatTurn, Delivery, Entry, LastTurn, Message, MessageState, NewAgent, NewAttachment,
+    NewMessage, Question, Settings, TurnResult,
 };
 pub use agents_moving::leave_machine;
 pub use agents_naming::{NameSource, NamedBy, Naming, NamingUse};
@@ -146,7 +148,7 @@ pub use agents_offers::{check_planned, choice_for, choices, choices_in, offers};
 pub use agents_queries::{
     accounts_at_limit, agent, agent_in, agents, agents_at_work, agents_in_list, context, files, had_turn,
     is_active, last_turns, naming, new_line_name, open_questions, points, quiet_since, said_in, said_last,
-    settings, switch_cost, transcript, turn_on, turn_result, turn_started_by, user_message, versions,
+    settings, switch_cost, transcript, turn_on, turn_result, turn_started_by, turns, user_message, versions,
     waiting_messages,
 };
 pub use agents_reactions::AgentsListener;
@@ -352,5 +354,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "agents",
         version: 29,
         sql: include_str!("../migrations/0029_doing.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "agents",
+        version: 30,
+        sql: include_str!("../migrations/0030_entry_ends.sql"),
     },
 ];

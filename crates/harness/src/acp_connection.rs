@@ -19,9 +19,10 @@ use tokio::{
 };
 
 use crate::{
-    acp_messages::{Message, NOT_FOUND, Problem, SIGN_IN_REQUIRED, USAGE_LIMIT},
+    acp_messages::{FORM, Message, NOT_FOUND, Problem, SIGN_IN_REQUIRED, USAGE_LIMIT},
     harness_definition::Harness,
     harness_opening::{Launch, SESSION_LOST, Start},
+    harness_question::field_order,
 };
 
 const QUEUE: usize = 64;
@@ -35,8 +36,17 @@ pub(crate) type Answer = std::result::Result<Value, Problem>;
 /// What the agent sends on its own, and answers whose place among that matters. In the order it was sent.
 #[derive(Debug)]
 pub(crate) enum Incoming {
-    Request { id: Value, method: String, params: Value },
-    Notice { method: String, params: Value },
+    /// Only a form has `fields`, in their order.
+    Request {
+        id: Value,
+        method: String,
+        params: Value,
+        fields: Vec<String>,
+    },
+    Notice {
+        method: String,
+        params: Value,
+    },
     TurnEnded(Answer),
     MessageAnswered(SentMessage, Answer),
     Answered(oneshot::Sender<Answer>, Answer),
@@ -300,7 +310,10 @@ async fn read_messages(
         // Some programs print other things too, such as a notice about an update.
         let Ok(message) = serde_json::from_str::<Message>(&line) else { continue };
         let incoming = match (message.method, message.id) {
-            (Some(method), Some(id)) => Incoming::Request { id, method, params: message.params },
+            (Some(method), Some(id)) => {
+                let fields = if method == FORM { field_order(&line) } else { Vec::new() };
+                Incoming::Request { id, method, params: message.params, fields }
+            }
             (Some(method), None) => Incoming::Notice { method, params: message.params },
             (None, id) => {
                 let answer = message.error.map_or(Ok(message.result), Err);

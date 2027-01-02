@@ -16,12 +16,16 @@ async fn the_user_gets_a_file_from_the_agents_machine() {
     let hash = upload(&hub, b"%PDF", Who::Machine(known.machine)).await;
     assert!(!can_read(&hub, Who::User, hash).await);
     // The hub knows the file itself, so what the machine says about it doesn't count.
-    let sent = Attachment { hash, name: "a.pdf".into(), size: 0, media_type: Some("text/html".into()) };
+    let sent = Attachment {
+        media_type: Some("text/html".into()),
+        width: Some(1),
+        ..Attachment::new(hash, "a.pdf", 0)
+    };
     runner.done(command, &sent).await;
 
     let file = hub.read(move |connection| files(connection, agent)).await.remove(0);
     assert_eq!((file.id, file.failure), (id, None));
-    assert_eq!(file.file, Some(Attachment { size: 4, media_type: None, ..sent }));
+    assert_eq!(file.file, Some(Attachment::new(hash, "a.pdf", 4)));
     assert!(can_read(&hub, Who::User, hash).await);
     let events = hub.events_about(&format!("agent:{agent}")).await;
     assert_eq!(events.iter().filter(|kind| *kind == "agent.file_changed").count(), 2);
@@ -38,7 +42,7 @@ async fn a_failure_is_shown_and_a_file_of_another_machine_is_not_given_away() {
     let (command, _) = runner.expect::<FetchFile>(FETCH_FILE).await;
     runner.fail(command, "file_missing").await;
     let (command, _) = runner.expect::<FetchFile>(FETCH_FILE).await;
-    let stolen = Attachment { hash: secret, name: "x".into(), size: 6, media_type: None };
+    let stolen = Attachment::new(secret, "x", 6);
     runner.done(command, &stolen).await;
     let files = hub.read(move |connection| files(connection, agent)).await;
     assert_eq!(files[1].failure.as_ref().unwrap().code, "file_missing");

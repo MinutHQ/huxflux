@@ -184,7 +184,7 @@ async fn files_and_what_was_never_delivered_are_copied_too() {
         NewMessage { text: "Read".into(), files, delivery: Delivery::NextTurn, ..NewMessage::default() };
     hub.write(move |tx| send_message(tx, Caller::User, agent, new)).await.unwrap();
     let turn = start(&mut runner, "Read").await;
-    let content = json!({ "content": [{ "type": "image", "mimeType": "image/gif", "data": "R0lGODlh" }] });
+    let content = json!({ "content": [{ "type": "image", "mimeType": "image/gif", "data": "R0lGODlh" }], "status": "completed" });
     let image = TurnEntry { turn, id: EntryId::generate(), kind: "tool_call".into(), content };
     runner.say(TURN_ENTRY, &image).await;
     end(&mut runner, turn, Outcome::Finished).await;
@@ -196,6 +196,10 @@ async fn files_and_what_was_never_delivered_are_copied_too() {
     let entries = hub.read(move |connection| transcript(connection, copied, None, 100)).await;
     let original = hub.read(move |connection| transcript(connection, agent, None, 100)).await;
     assert!(entries.iter().all(|entry| original.iter().all(|other| other.id != entry.id)));
+    let tool = |all: &[huxflux_agents::Entry]| {
+        all.iter().find(|entry| entry.kind == "tool_call").and_then(|entry| entry.ended_at_ms)
+    };
+    assert!(tool(&entries).is_some() && tool(&entries) == tool(&original));
     let message = entries.iter().find(|entry| entry.kind == "message").unwrap();
     assert_eq!(message.content.pointer("/files/0/name").unwrap(), "a.txt");
     let machine = load(&hub, copied).await.machine;

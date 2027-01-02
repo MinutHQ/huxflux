@@ -5,6 +5,7 @@
       "content": {
         "text": "I need to know which servers the app may use at night."
       },
+      "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000085",
       "kind": "text",
       "position": 113,
@@ -32,6 +33,7 @@
         "title": "save_task",
         "toolCallId": "call-10"
       },
+      "ended_at_ms": 1773566460000,
       "id": "ent_00000000000000000000000000000084",
       "kind": "tool_call",
       "position": 111,
@@ -58,6 +60,7 @@
         "title": "Read src/sync.rs",
         "toolCallId": "call-9"
       },
+      "ended_at_ms": 1773566460000,
       "id": "ent_00000000000000000000000000000083",
       "kind": "tool_call",
       "position": 109,
@@ -77,6 +80,7 @@
         "tags": [],
         "text": "#2 \"Update saved maps at night\" is blocked and needs you: Which servers may the app use at night?"
       },
+      "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000080",
       "kind": "message",
       "position": 108,
@@ -88,6 +92,7 @@
       "content": {
         "text": "Two workers have started. The screen waits until the tiles can be saved."
       },
+      "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000076",
       "kind": "text",
       "position": 95,
@@ -114,6 +119,7 @@
         "title": "start_worker",
         "toolCallId": "call-6"
       },
+      "ended_at_ms": 1773565980000,
       "id": "ent_0000000000000000000000000000006f",
       "kind": "tool_call",
       "position": 92,
@@ -140,6 +146,7 @@
         "title": "start_worker",
         "toolCallId": "call-5"
       },
+      "ended_at_ms": 1773565980000,
       "id": "ent_00000000000000000000000000000068",
       "kind": "tool_call",
       "position": 89,
@@ -170,6 +177,7 @@
         "title": "save_task",
         "toolCallId": "call-4"
       },
+      "ended_at_ms": 1773565980000,
       "id": "ent_00000000000000000000000000000066",
       "kind": "tool_call",
       "position": 87,
@@ -197,6 +205,7 @@
         "title": "save_task",
         "toolCallId": "call-3"
       },
+      "ended_at_ms": 1773565980000,
       "id": "ent_00000000000000000000000000000064",
       "kind": "tool_call",
       "position": 85,
@@ -224,6 +233,7 @@
         "title": "save_task",
         "toolCallId": "call-2"
       },
+      "ended_at_ms": 1773565980000,
       "id": "ent_00000000000000000000000000000062",
       "kind": "tool_call",
       "position": 83,
@@ -235,6 +245,7 @@
       "content": {
         "text": "This needs three parts: saving tiles, keeping them up to date, and a screen for it."
       },
+      "ended_at_ms": null,
       "id": "ent_00000000000000000000000000000061",
       "kind": "thinking",
       "position": 82,
@@ -254,6 +265,7 @@
         "tags": [],
         "text": "You lead the project \"Offline maps\" now.\n\nPeople can use maps without a connection.\n\nLimits: 3 workers at once, 2000000 tokens.\n\nNothing else is planned or running."
       },
+      "ended_at_ms": null,
       "id": "ent_0000000000000000000000000000005e",
       "kind": "message",
       "position": 81,

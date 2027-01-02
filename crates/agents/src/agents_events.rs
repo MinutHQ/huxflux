@@ -14,11 +14,10 @@ use crate::{
     agents_choices::Choices,
     agents_defaults::NewChats,
     agents_doing::Doing,
-    agents_model::{AgentFile, Entry, Message, MessageState, Question},
+    agents_model::{AgentFile, ChatTurn, Entry, Message, MessageState, Question},
     agents_naming::{NameSource, Naming},
     agents_reading::Reading,
     agents_secrets::SecretState,
-    agents_turn::TurnState,
     agents_usage::UsageLimit,
 };
 
@@ -127,13 +126,18 @@ pub enum AgentEvent {
     TalkEnded {},
     /// A turn began, waits, or ended.
     #[serde(rename = "turn.changed")]
-    TurnChanged { id: TurnId, state: TurnState, failure: Option<Failure> },
+    TurnChanged(ChatTurn),
     /// A new entry at the end of its conversation. `KnownEntry` has the kinds.
     #[serde(rename = "entry.added")]
     EntryAdded(Entry),
     /// Replaces an entry that you have.
     #[serde(rename = "entry.changed")]
-    EntryChanged(TurnEntry),
+    EntryChanged {
+        #[serde(flatten)]
+        entry: TurnEntry,
+        /// When the tool was done, for a `tool_call` that has finished or failed.
+        ended_at_ms: Option<i64>,
+    },
     /// More text at the end of an entry.
     #[serde(rename = "entry.text")]
     EntryText(TurnText),

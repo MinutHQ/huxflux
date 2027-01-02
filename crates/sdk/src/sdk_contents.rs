@@ -167,6 +167,9 @@ impl Contents {
                     return Meaning::Load;
                 };
                 item.insert("content".into(), content.clone());
+                if let Some(ended) = event.data.get("ended_at_ms") {
+                    item.insert("ended_at_ms".into(), ended.clone());
+                }
                 pending.change(id);
             }
             ("entry.text", Some(item)) => {
@@ -302,11 +305,14 @@ mod tests {
         pending.take(&chat, true, 2);
         let more = || event("entry.text", json!({ "id": "one", "text": "b" }));
         chat.hear(&more(), &mut pending);
-        chat.hear(&event("entry.changed", json!({ "id": "one", "content": { "text": "ab" } })), &mut pending);
+        chat.hear(
+            &event("entry.changed", json!({ "id": "one", "content": { "text": "ab" }, "ended_at_ms": 7 })),
+            &mut pending,
+        );
         chat.hear(&more(), &mut pending);
         let expected = Update::Changed {
             ids: None,
-            items: vec![json!({ "id": "one", "content": { "text": "abb" } }).to_string()],
+            items: vec![json!({ "id": "one", "content": { "text": "abb" }, "ended_at_ms": 7 }).to_string()],
             texts: Vec::new(),
             is_fresh: true,
             seq: 5,

@@ -5,6 +5,7 @@
       "content": {
         "text": "## Version 2.4\n\n**Dark mode.** The app now follows your system, and the map gets darker at night.\n\n**Saved maps.** Take a region with you"
       },
+      "ended_at_ms": null,
       "id": "ent_0000000000000000000000000000008e",
       "kind": "text",
       "position": 118,
@@ -16,6 +17,7 @@
       "content": {
         "text": "Version 2.4 has the dark mode and the saved maps."
       },
+      "ended_at_ms": null,
       "id": "ent_0000000000000000000000000000008d",
       "kind": "thinking",
       "position": 117,
@@ -35,6 +37,7 @@
         "tags": [],
         "text": "Write the release notes for version 2.4."
       },
+      "ended_at_ms": null,
       "id": "ent_0000000000000000000000000000008a",
       "kind": "message",
       "position": 116,

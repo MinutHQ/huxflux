@@ -68,6 +68,9 @@ pub(crate) fn copy_conversation(
             &entry.kind,
             content,
         )?;
+        if entry.ended_at_ms.is_some() {
+            agents_entry_store::save_end(tx.connection(), id, entry.ended_at_ms)?;
+        }
         for hash in shown_files(&entry.content).into_iter().filter(|_| !is_message) {
             keep(tx, hash, &[], id)?;
         }

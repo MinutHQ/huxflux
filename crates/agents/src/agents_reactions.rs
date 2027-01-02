@@ -11,6 +11,7 @@ use huxflux_protocol::{
 };
 use huxflux_store::{NewEvent, Tx};
 use huxflux_tools::{role, save_token};
+use serde_json::Value;
 
 use crate::{
     agents_commands::listed,
@@ -123,17 +124,33 @@ fn add_entry(tx: &mut Tx<'_>, machine: MachineId, files: &Files, mut entry: Turn
     let (connection, now_ms) = (tx.connection(), Some(tx.now().as_millisecond()));
     let (place, content) = ((turn.agent, turn.id), Some(&entry.content));
     let is_new = agents_entry_store::add_entry(connection, now_ms, place, entry.id, &entry.kind, content)?;
-    if let Some(doing) = (entry.kind == ItemKind::ToolCall.as_str()).then(|| doing(&entry.content)).flatten()
+    if !is_new
+        && !agents_entry_store::replace_entry(connection, turn.id, entry.id, &entry.kind, &entry.content)?
     {
-        save_doing(connection, turn.id, entry.id, is_new, &doing)?;
+        return Err(duplicate());
     }
+    let ended_at_ms = if entry.kind == ItemKind::ToolCall.as_str() {
+        if let Some(doing) = doing(&entry.content) {
+            save_doing(connection, turn.id, entry.id, is_new, &doing)?;
+        }
+        let end_ms = tool_has_ended(&entry.content).then_some(now_ms).flatten();
+        agents_entry_store::save_end(connection, entry.id, end_ms)?
+    } else {
+        None
+    };
     if is_new {
         return publish_entry(tx, turn.agent, entry.id);
     }
-    if !agents_entry_store::replace_entry(connection, turn.id, entry.id, &entry.kind, &entry.content)? {
-        return Err(duplicate());
-    }
-    tx.publish(NewEvent::new(format!("agent:{}", turn.agent), None, &AgentEvent::EntryChanged(entry))?)
+    let changed = AgentEvent::EntryChanged { entry, ended_at_ms };
+    tx.publish(NewEvent::new(format!("agent:{}", turn.agent), None, &changed)?)
+}
+
+/// There can be new states, so one that nobody knows hasn't ended.
+fn tool_has_ended(content: &Value) -> bool {
+    content
+        .get("status")
+        .and_then(Value::as_str)
+        .is_some_and(|status| ["completed", "failed"].contains(&status))
 }
 
 fn add_text(tx: &mut Tx<'_>, machine: MachineId, more: TurnText) -> Result<()> {
@@ -150,7 +167,7 @@ fn withdrawn(tx: &mut Tx<'_>, machine: MachineId, withdrawn: &TurnWithdrawn) -> 
     if question.is_none_or(|question| question.turn != turn.id || question.answer.is_some()) {
         return Ok(());
     }
-    agents_store::save_answer(tx.connection(), withdrawn.question, &serde_json::Value::Null)?;
+    agents_store::save_answer(tx.connection(), withdrawn.question, &Value::Null)?;
     tx.publish(NewEvent::new(
         format!("agent:{}", turn.agent),
         None,

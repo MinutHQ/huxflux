@@ -49,6 +49,12 @@ The transcript comes **newest first**. Load older entries with `?before=` and th
 
 **When something began and ended:** `…/turns` has each turn with `started_at_ms`, `ended_at_ms`, and the `failure` if it failed. That isn't in the transcript, so show it after the last entry of that turn. Each entry names its `turn`. A `tool_call` has `at_ms` and `ended_at_ms`, and a command the `exitCode` if the coding agent says it.
 
+**When the conversation got shorter,** it has an entry of kind `compaction`. The coding agent sums up what was said, so that its model has room again. The chat keeps everything.
+
+- **The entry changes until it is done,** like a `tool_call`. Its `content.status` is `in_progress` and then `completed`, `failed` or `cancelled`. `started_by` says if the user wanted it or the `harness` did it by itself. `tokens_before`, `tokens_after` and `error` are there only if they are known.
+- **For a "Compact now" button,** send the message `/compact` with `"command": "always"`. Show the button only if `…/commands` lists `compact`, and while no turn is running. It is a turn like any other. With Claude and Codex, the entry says how it went. Pi has no such entry, and writes it as text. So show that it goes on as long as the turn does, and take the numbers from `context` in `…/usage`, which is missing if nobody knows it.
+- **How long the prompt cache lasts** isn't known. No coding agent reports it.
+
 **A form** has a JSON Schema for its answer, and `fields` with the names in the order to show them in. Most languages forget the order of a JSON object.
 
 **Before you delete a chat,** get `/v1/workspaces/{id}/unsaved` and warn the user if there is work, or if nobody can look now. Then `DELETE /v1/agents/{id}`, with `?discard_changes=true` only if the user gave that work up. It stays in the archive with `is_deleting` until `agent.deleted` comes. After `agent.deleting_failed`, show the reason.

@@ -39,7 +39,14 @@ impl From<&str> for Message {
     }
 }
 
+/// Each harness that lets the user do it calls it this.
+pub(crate) const COMPACT: &str = "/compact";
+
 impl Message {
+    pub(crate) fn runs(&self, command: &str) -> bool {
+        self.command && self.text.split_whitespace().next() == Some(command)
+    }
+
     /// As content blocks of ACP. What the agent can't look at, it gets as a link to the file.
     pub(crate) async fn blocks(&self, can_see: bool) -> Result<Value> {
         if self.command {

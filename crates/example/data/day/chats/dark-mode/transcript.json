@@ -6,10 +6,10 @@
         "text": "All tests pass now. A test still expected the earlier color."
       },
       "ended_at_ms": null,
-      "id": "ent_0000000000000000000000000000003f",
+      "id": "ent_00000000000000000000000000000040",
       "kind": "text",
       "pinned_at_ms": null,
-      "position": 68,
+      "position": 71,
       "reactions": [
         {
           "at_ms": 1773565620000,
@@ -17,7 +17,7 @@
           "emoji": "🎉"
         }
       ],
-      "seq": 222,
+      "seq": 225,
       "turn": "trn_00000000000000000000000000000038"
     },
     {
@@ -42,11 +42,28 @@
         },
         "status": "completed",
         "title": "git add . && git commit --quiet --message \"Fix the color at night\"",
-        "toolCallId": "call-40"
+        "toolCallId": "call-41"
+      },
+      "ended_at_ms": 1773565620000,
+      "id": "ent_0000000000000000000000000000003f",
+      "kind": "tool_call",
+      "pinned_at_ms": null,
+      "position": 69,
+      "reactions": [],
+      "seq": 222,
+      "turn": "trn_00000000000000000000000000000038"
+    },
+    {
+      "at_ms": 1773565620000,
+      "content": {
+        "started_by": "harness",
+        "status": "completed",
+        "tokens_after": 17000,
+        "tokens_before": 64000
       },
       "ended_at_ms": 1773565620000,
       "id": "ent_0000000000000000000000000000003e",
-      "kind": "tool_call",
+      "kind": "compaction",
       "pinned_at_ms": null,
       "position": 66,
       "reactions": [],
@@ -836,5 +853,5 @@
       "turn": "trn_0000000000000000000000000000000a"
     }
   ],
-  "seq": 408
+  "seq": 411
 }

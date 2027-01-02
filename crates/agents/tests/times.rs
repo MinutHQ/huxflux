@@ -83,7 +83,7 @@ async fn each_turn_says_when_it_began_and_how_and_when_it_ended() {
 }
 
 #[tokio::test]
-async fn a_tool_says_when_it_was_done() {
+async fn a_tool_and_a_shorter_conversation_say_when_they_were_done() {
     let clock = Clock::stopped_at("2026-03-02T07:00:00Z".parse().unwrap());
     let hub = hub_at(clock.clone());
     let begun = clock.now().as_millisecond();
@@ -106,7 +106,8 @@ async fn a_tool_says_when_it_was_done() {
     ] {
         clock.advance(Duration::from_secs(1));
         let content = json!({ "title": "Run", "status": status });
-        runner.say(TURN_ENTRY, &TurnEntry { turn, id, kind: "tool_call".into(), content }).await;
+        let kind = if id == slow { "tool_call" } else { "compaction" }.into();
+        runner.say(TURN_ENTRY, &TurnEntry { turn, id, kind, content }).await;
         let expected = (expected.0.map(|ms| begun + ms), expected.1.map(|ms| begun + ms));
         assert_eq!(ends().await, expected, "{status}");
     }

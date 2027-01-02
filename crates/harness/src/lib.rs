@@ -7,6 +7,7 @@ mod harness_apart;
 mod harness_archive;
 mod harness_ask;
 mod harness_commands;
+mod harness_compaction;
 mod harness_definition;
 mod harness_exit;
 mod harness_keychain;

@@ -25,13 +25,13 @@
         "toolCallId": "call-1"
       },
       "ended_at_ms": 1773570064000,
-      "id": "ent_000000000000000000000000000001df",
+      "id": "ent_000000000000000000000000000001e0",
       "kind": "tool_call",
       "pinned_at_ms": null,
-      "position": 585,
+      "position": 588,
       "reactions": [],
-      "seq": 1060,
-      "turn": "trn_000000000000000000000000000001de"
+      "seq": 1063,
+      "turn": "trn_000000000000000000000000000001df"
     },
     {
       "at_ms": 1773570064000,
@@ -48,14 +48,14 @@
         "text": "Delete the demo data, we don't need it any more."
       },
       "ended_at_ms": null,
-      "id": "ent_000000000000000000000000000001dd",
+      "id": "ent_000000000000000000000000000001de",
       "kind": "message",
       "pinned_at_ms": null,
-      "position": 584,
+      "position": 587,
       "reactions": [],
-      "seq": 1056,
-      "turn": "trn_000000000000000000000000000001de"
+      "seq": 1059,
+      "turn": "trn_000000000000000000000000000001df"
     }
   ],
-  "seq": 1605
+  "seq": 1608
 }

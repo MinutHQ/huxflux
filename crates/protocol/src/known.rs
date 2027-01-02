@@ -16,6 +16,7 @@ pub enum ItemKind {
     ToolCall,
     Plan,
     Notice,
+    Compaction,
     Content,
     Copied,
 }
@@ -29,6 +30,7 @@ impl ItemKind {
             Self::ToolCall => "tool_call",
             Self::Plan => "plan",
             Self::Notice => "notice",
+            Self::Compaction => "compaction",
             Self::Content => "content",
             Self::Copied => "copied",
         }
@@ -51,6 +53,9 @@ pub enum KnownEntry {
     Plan(Plan),
     /// Something that the user should know, from the harness or from Huxflux.
     Notice(Notice),
+    /// The harness made the conversation shorter, so that its model has room again. The chat keeps everything. The
+    /// entry changes while that goes on.
+    Compaction(Compaction),
     /// Something other than text, such as an image.
     Content(ContentBlock),
     /// Everything before this was copied from another conversation.
@@ -66,6 +71,7 @@ impl KnownEntry {
             Self::ToolCall(_) => ItemKind::ToolCall,
             Self::Plan(_) => ItemKind::Plan,
             Self::Notice(_) => ItemKind::Notice,
+            Self::Compaction(_) => ItemKind::Compaction,
             Self::Content(_) => ItemKind::Content,
             Self::Copied(_) => ItemKind::Copied,
         }
@@ -205,6 +211,21 @@ pub struct Notice {
     pub text: Option<String>,
 }
 
+/// What a harness doesn't report is missing.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct Compaction {
+    /// `in_progress`, `completed`, `failed` or `cancelled`. There can be new ones.
+    pub status: Option<String>,
+    /// `user` if it was their command, and `harness` if the conversation got too long.
+    pub started_by: Option<String>,
+    /// How much the model had to read for each answer before.
+    pub tokens_before: Option<u64>,
+    /// And how much it is since then.
+    pub tokens_after: Option<u64>,
+    /// Why it failed.
+    pub error: Option<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Copied {
     /// The agent whose conversation it was. Missing if it is from an earlier version of Huxflux.
@@ -262,6 +283,7 @@ mod tests {
             ItemKind::ToolCall => KnownEntry::ToolCall(serde_json::from_value(json!({})).unwrap()),
             ItemKind::Plan => KnownEntry::Plan(Plan { entries: Vec::new() }),
             ItemKind::Notice => KnownEntry::Notice(Notice { text: None }),
+            ItemKind::Compaction => KnownEntry::Compaction(serde_json::from_value(json!({})).unwrap()),
             ItemKind::Content => {
                 KnownEntry::Content(serde_json::from_value(json!({ "type": "image" })).unwrap())
             }
@@ -278,6 +300,7 @@ mod tests {
             ItemKind::ToolCall,
             ItemKind::Plan,
             ItemKind::Notice,
+            ItemKind::Compaction,
             ItemKind::Content,
             ItemKind::Copied,
         ] {

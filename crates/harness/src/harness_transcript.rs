@@ -7,6 +7,7 @@ use huxflux_protocol::{ItemKind, LimitPool, TokenUse};
 use serde_json::{Map, Value, json};
 
 use crate::{
+    harness_compaction::Compactions,
     harness_exit::exit_code,
     harness_usage::{Context, TOKEN_USAGE, context, tokens},
 };
@@ -58,6 +59,11 @@ pub(crate) struct Transcript {
     plan: Option<EntryId>,
     has_spoken: bool,
     cursor: Option<String>,
+    compactions: Compactions,
+    /// Whether this turn is the user's command for it, if that is known.
+    pub(crate) is_compacting: Option<bool>,
+    /// Follows from the last update too.
+    also: Option<Output>,
 }
 
 #[derive(Debug)]
@@ -86,8 +92,8 @@ impl Transcript {
             kind.as_str(),
             "agent_message_chunk" | "agent_thought_chunk" | "tool_call" | "tool_call_update"
         ) {
-            self.has_spoken = true;
-            self.cursor = None;
+            self.spoke();
+            self.compactions.went_on();
         }
         match kind.as_str() {
             "agent_message_chunk" => self.chunk(ItemKind::Text, &mut update),
@@ -101,7 +107,16 @@ impl Transcript {
                 self.text = None;
                 Some(Output::Entry { id: EntryId::generate(), kind: ItemKind::Notice, content: update })
             }
-            "usage_update" => context(&update).map(Output::Context),
+            "compaction_update" => {
+                self.spoke();
+                self.text = None;
+                self.compactions.read(&update, self.is_compacting)
+            }
+            "usage_update" => {
+                let now = context(&update)?;
+                self.also = self.compactions.now_has(now.tokens);
+                Some(Output::Context(now))
+            }
             TOKEN_USAGE => tokens(update.get("usage")?).map(Output::Tokens),
             // Without a title, it is about something else.
             "session_info_update" => Some(Output::Title(update.get("title")?.as_str()?.to_owned())),
@@ -109,6 +124,15 @@ impl Transcript {
             // Newer versions of ACP add kinds. Those we don't know are not shown.
             _ => None,
         }
+    }
+
+    fn spoke(&mut self) {
+        self.has_spoken = true;
+        self.cursor = None;
+    }
+
+    pub(crate) fn also(&mut self) -> Option<Output> {
+        self.also.take()
     }
 
     fn chunk(&mut self, kind: ItemKind, update: &mut Value) -> Option<Output> {
@@ -156,7 +180,8 @@ impl Transcript {
 
     /// Returns the name of this moment in the conversation, if the agent can go on from it later.
     pub(crate) fn turn_ended(&mut self) -> Option<String> {
-        std::mem::take(self).cursor
+        let next = Self { compactions: self.compactions.turn_ended(), ..Self::default() };
+        std::mem::replace(self, next).cursor
     }
 }
 

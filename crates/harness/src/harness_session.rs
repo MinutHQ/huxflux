@@ -18,7 +18,7 @@ use crate::{
     acp_messages::{Abilities, STEER, VERSION, abilities, initialize},
     harness_commands::commands,
     harness_definition::Harness,
-    harness_message::Message,
+    harness_message::{COMPACT, Message},
     harness_opening::{START, Start, open},
     harness_question::OpenQuestion,
     harness_reader::{Reader, was_added},
@@ -48,6 +48,8 @@ pub struct Session {
 pub(crate) struct Shared {
     pub(crate) in_turn: bool,
     pub(crate) stopping: bool,
+    /// The turn is the user's command to make the conversation shorter.
+    pub(crate) is_compacting: bool,
     pub(crate) settings: Value,
     /// Missing until the agent lists them.
     pub(crate) commands: watch::Sender<Option<Vec<OfferedCommand>>>,
@@ -108,7 +110,9 @@ impl Session {
 
     /// Starts a turn. `Output::Ended` tells how it went.
     pub async fn prompt(&self, message: impl Into<Message>) -> Result<()> {
-        let message = message.into().blocks(self.abilities.images).await?;
+        let message = message.into();
+        let is_compacting = message.runs(COMPACT);
+        let message = message.blocks(self.abilities.images).await?;
         {
             let mut shared = lock(&self.shared);
             if shared.in_turn {
@@ -119,6 +123,7 @@ impl Session {
             }
             shared.in_turn = true;
             shared.stopping = false;
+            shared.is_compacting = is_compacting;
         }
         let params = json!({ "sessionId": self.id, "prompt": message });
         let sent = self.connection.start_turn("session/prompt", params).await;

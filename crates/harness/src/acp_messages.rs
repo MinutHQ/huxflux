@@ -50,7 +50,7 @@ pub(crate) fn initialize() -> Value {
         "clientInfo": { "name": "huxflux", "title": "Huxflux", "version": env!("CARGO_PKG_VERSION") },
         "clientCapabilities": {
             "elicitation": { "form": {} },
-            "session": { "configOptions": { "boolean": {} }, "tokenUsage": {}, "cursors": {} },
+            "session": { "configOptions": { "boolean": {} }, "tokenUsage": {}, "cursors": {}, "compaction": {} },
         },
     })
 }

@@ -68,10 +68,10 @@ impl Reader {
             };
             drop(connection);
             self.has_counted |= matches!(output, Some(Output::Tokens(_)));
-            if let Some(output) = output
-                && self.outputs.send(output).await.is_err()
-            {
-                return;
+            for output in output.into_iter().chain(self.transcript.also()) {
+                if self.outputs.send(output).await.is_err() {
+                    return;
+                }
             }
         }
         let in_turn = lock(&self.shared).in_turn;
@@ -119,6 +119,7 @@ impl Reader {
                     lock(&self.shared).commands.send_replace(Some(commands));
                     return Some(Output::Commands);
                 }
+                self.transcript.is_compacting = Some(lock(&self.shared).is_compacting);
                 let output = self.transcript.read(params.get_mut("update")?.take());
                 if let Some(Output::Settings(settings)) = &output {
                     lock(&self.shared).settings = settings.clone();

@@ -13,20 +13,20 @@
         "reply_to": null,
         "tags": [
           {
-            "bot": "con_00000000000000000000000000000203",
+            "bot": "con_00000000000000000000000000000204",
             "kind": "bot"
           }
         ],
         "text": "Does it have a kitchen?"
       },
       "ended_at_ms": null,
-      "id": "ent_00000000000000000000000000000209",
+      "id": "ent_0000000000000000000000000000020a",
       "kind": "message",
       "pinned_at_ms": null,
-      "position": 637,
+      "position": 640,
       "reactions": [],
-      "seq": 1328,
-      "turn": "trn_00000000000000000000000000000207"
+      "seq": 1331,
+      "turn": "trn_00000000000000000000000000000208"
     },
     {
       "at_ms": 1773571024000,
@@ -34,13 +34,13 @@
         "text": "The hut at the lake has room for everyone."
       },
       "ended_at_ms": null,
-      "id": "ent_00000000000000000000000000000208",
+      "id": "ent_00000000000000000000000000000209",
       "kind": "text",
       "pinned_at_ms": null,
-      "position": 636,
+      "position": 639,
       "reactions": [],
-      "seq": 1323,
-      "turn": "trn_00000000000000000000000000000207"
+      "seq": 1326,
+      "turn": "trn_00000000000000000000000000000208"
     },
     {
       "at_ms": 1773571024000,
@@ -48,7 +48,7 @@
         "about": null,
         "approval": null,
         "author": {
-          "id": "con_00000000000000000000000000000203",
+          "id": "con_00000000000000000000000000000204",
           "kind": "bot",
           "name": "Helper",
           "picture": "10a12b45a73d989d3ec4ff1b60886cfd3957c37476b9468a58a7f44b57b1770f"
@@ -60,14 +60,14 @@
         "text": "Find a hut for the second night."
       },
       "ended_at_ms": null,
-      "id": "ent_00000000000000000000000000000206",
+      "id": "ent_00000000000000000000000000000207",
       "kind": "message",
       "pinned_at_ms": null,
-      "position": 635,
+      "position": 638,
       "reactions": [],
-      "seq": 1319,
-      "turn": "trn_00000000000000000000000000000207"
+      "seq": 1322,
+      "turn": "trn_00000000000000000000000000000208"
     }
   ],
-  "seq": 1605
+  "seq": 1608
 }

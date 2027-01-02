@@ -129,6 +129,7 @@ Claude was started once without a login or a prompt to see its list. The others 
 
 - One program runs one conversation. It ends when the `Session` is dropped, and is killed if it doesn't.
 - Models, effort and permission modes come from the agent as settings, so there is no list of models here.
+- **When a harness makes the conversation shorter,** that is an entry of kind `compaction`, which changes until it is done. Claude and Codex report it, because we say that we read it. Pi 0.0.36 only writes a sentence, which stays one. The tokens before and after are the last context reported before it began, and the one reported right when it was done, if that is smaller. Who started it is known from the message: the user's command `/compact`, or else the harness.
 - **Tokens, context, cost and limits** are passed on as `Output`s, each call to a model once. What the harness leaves out stays unknown. If it only has numbers in its answer to a message, `answer_tokens` in its entry says how to read them.
 - `Start::tools` is an MCP server for the conversation. Its token goes to the program through its input, never on a command line, and is hidden in what the program says. `Session::takes_tools` tells whether the program can use one.
 - `Message::before` is a block before the user's text, such as an earlier conversation.

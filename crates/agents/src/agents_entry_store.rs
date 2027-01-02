@@ -157,7 +157,7 @@ pub(crate) fn entries_since(
 pub(crate) fn newest(connection: &Connection, agent: AgentId, except: Option<EntryId>) -> Result<u64> {
     let sql = format!(
         "SELECT coalesce(max(e.position), 0) AS newest FROM agents_entries e
-         WHERE {VISIBLE} AND {FOR_WORKER} AND e.id IS NOT ?2 AND e.kind NOT IN ('notice', 'thinking')"
+         WHERE {VISIBLE} AND {FOR_WORKER} AND e.id IS NOT ?2 AND e.kind NOT IN ('notice', 'thinking', 'compaction')"
     );
     let params = params![agent.to_string(), except.map(|id| id.to_string())];
     let newest = one(connection, &sql, params, |row| row.get("newest"))?;

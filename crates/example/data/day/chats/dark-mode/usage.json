@@ -2,7 +2,7 @@
   "data": {
     "context": {
       "size": 200000,
-      "tokens": 82000
+      "tokens": 21000
     },
     "costs": [
       {
@@ -20,5 +20,5 @@
     "turns": 6,
     "turns_unknown": 0
   },
-  "seq": 408
+  "seq": 411
 }

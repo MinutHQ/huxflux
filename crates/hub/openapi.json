@@ -16544,6 +16544,71 @@
         },
         "description": "One that a newer server invented is left out when it is read, because nobody here can know what it allows."
       },
+      "Compaction": {
+        "type": "object",
+        "description": "What a harness doesn't report is missing.",
+        "properties": {
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why it failed."
+          },
+          "started_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`user` if it was their command, and `harness` if the conversation got too long."
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`in_progress`, `completed`, `failed` or `cancelled`. There can be new ones."
+          },
+          "tokens_after": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "And how much it is since then.",
+            "minimum": 0
+          },
+          "tokens_before": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "How much the model had to read for each answer before.",
+            "minimum": 0
+          }
+        }
+      },
+      "CompactionEntry": {
+        "type": "object",
+        "description": "The harness made the conversation shorter, so that its model has room again. The chat keeps everything. The\nentry changes while that goes on.",
+        "required": [
+          "content",
+          "kind"
+        ],
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/Compaction",
+            "description": "The harness made the conversation shorter, so that its model has room again. The chat keeps everything. The\nentry changes while that goes on."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "compaction"
+            ]
+          }
+        }
+      },
       "ConnectRequest": {
         "type": "object",
         "description": "Another system asks whether it may start chats and work here. Show `address` and `returns_to`, because anybody can\nuse any name and picture.",
@@ -19582,6 +19647,9 @@
       "KnownEntry": {
         "oneOf": [
           {
+            "$ref": "#/components/schemas/CompactionEntry"
+          },
+          {
             "$ref": "#/components/schemas/ContentEntry"
           },
           {
@@ -19610,6 +19678,7 @@
         "discriminator": {
           "propertyName": "kind",
           "mapping": {
+            "compaction": "#/components/schemas/CompactionEntry",
             "content": "#/components/schemas/ContentEntry",
             "copied": "#/components/schemas/CopiedEntry",
             "message": "#/components/schemas/MessageEntry",

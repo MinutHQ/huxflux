@@ -37,8 +37,8 @@ pub use credentials::{
 pub use event::Event;
 pub use host::{Host, plain_name};
 pub use known::{
-    ContentBlock, Copied, ItemKind, KnownEntry, KnownQuestion, Notice, PermissionChoice, Plan, PlanStep,
-    Quote, Said, SentMessage, StoredContent, ToolCall, ToolContent, ToolPlace, Words,
+    Compaction, ContentBlock, Copied, ItemKind, KnownEntry, KnownQuestion, Notice, PermissionChoice, Plan,
+    PlanStep, Quote, Said, SentMessage, StoredContent, ToolCall, ToolContent, ToolPlace, Words,
 };
 pub use limits::{AccessLevel, AccessWay, Browser, KnownAccess, Limits, MACHINE_ACCESS, Network, RunsIn};
 pub use runner::{

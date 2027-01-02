@@ -11,6 +11,7 @@ use huxflux_protocol::{
 };
 use huxflux_store::{NewEvent, Tx};
 use huxflux_tools::{role, save_token};
+use rusqlite::Connection;
 use serde_json::Value;
 
 use crate::{
@@ -133,8 +134,9 @@ fn add_entry(tx: &mut Tx<'_>, machine: MachineId, files: &Files, mut entry: Turn
         if let Some(doing) = doing(&entry.content) {
             save_doing(connection, turn.id, entry.id, is_new, &doing)?;
         }
-        let end_ms = tool_has_ended(&entry.content).then_some(now_ms).flatten();
-        agents_entry_store::save_end(connection, entry.id, end_ms)?
+        save_end(connection, &entry, now_ms)?
+    } else if entry.kind == ItemKind::Compaction.as_str() {
+        save_end(connection, &entry, now_ms)?
     } else {
         None
     };
@@ -145,12 +147,17 @@ fn add_entry(tx: &mut Tx<'_>, machine: MachineId, files: &Files, mut entry: Turn
     tx.publish(NewEvent::new(format!("agent:{}", turn.agent), None, &changed)?)
 }
 
+fn save_end(connection: &Connection, entry: &TurnEntry, now_ms: Option<i64>) -> Result<Option<i64>> {
+    let end_ms = now_ms.filter(|_| has_ended(&entry.content));
+    agents_entry_store::save_end(connection, entry.id, end_ms)
+}
+
 /// There can be new states, so one that nobody knows hasn't ended.
-fn tool_has_ended(content: &Value) -> bool {
+fn has_ended(content: &Value) -> bool {
     content
         .get("status")
         .and_then(Value::as_str)
-        .is_some_and(|status| ["completed", "failed"].contains(&status))
+        .is_some_and(|status| ["completed", "failed", "cancelled"].contains(&status))
 }
 
 fn add_text(tx: &mut Tx<'_>, machine: MachineId, more: TurnText) -> Result<()> {

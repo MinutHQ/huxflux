@@ -116,6 +116,10 @@ pub(crate) fn report(step: &str, rest: &str) -> bool {
         "commands" => commands(rest),
         // A message that only starts like a command, but was marked as text.
         "read" => words(&format!("read {rest}")),
+        "compact" | "/compact" if !rest.is_empty() => {
+            compact(rest);
+            return true;
+        }
         _ if step.starts_with('/') => words(format!("ran {step} {rest}").trim_end()),
         "tokens" => tokens(rest),
         "quota" => {
@@ -131,6 +135,24 @@ pub(crate) fn report(step: &str, rest: &str) -> bool {
 pub(crate) fn report_if(has_quirk: bool, step: &str, rest: &str) {
     if has_quirk {
         report(step, rest);
+    }
+}
+
+/// How it ends, and how long the conversation is then. Such as `completed 9000 200000`, or `failed No model`.
+fn compact(rest: &str) {
+    let (status, rest) = rest.split_once(' ').unwrap_or((rest, ""));
+    let id = format!("compaction-{:?}", std::time::Instant::now());
+    let update = |status: &str, error: Option<&str>| {
+        let update = json!({ "sessionUpdate": "compaction_update", "compactionId": id, "status": status,
+            "error": error });
+        Agent::update("ses-1", &update);
+    };
+    update("in_progress", None);
+    if status == "completed" {
+        update(status, None);
+        Agent::update("ses-1", &context(rest));
+    } else {
+        update(status, Some(rest).filter(|error| !error.is_empty()));
     }
 }
 

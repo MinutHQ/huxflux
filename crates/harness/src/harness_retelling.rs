@@ -87,7 +87,12 @@ impl Retelling {
         for one in &mut said {
             match one {
                 Said::Message(text) => *text = text.trim().to_owned(),
-                Said::Entry { kind: ItemKind::ToolCall, content: Value::Object(call) } => end(call),
+                Said::Entry {
+                    kind: ItemKind::ToolCall | ItemKind::Compaction,
+                    content: Value::Object(one),
+                } => {
+                    end(one);
+                }
                 Said::Entry { .. } => {}
             }
         }

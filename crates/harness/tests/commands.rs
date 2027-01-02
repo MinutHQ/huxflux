@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use huxflux_harness::{Message, Output, Start};
+use huxflux_protocol::ItemKind;
 use serde_json::json;
 
 use crate::session::{Talk, in_folder, start, talk};
@@ -31,6 +32,34 @@ async fn an_agent_lists_its_commands_and_changes_them() {
     listed(&mut talk).await;
     assert_eq!(talk.session.runs("/review", SOON).await, Some(false));
     assert_eq!(names(&talk), ["compact"]);
+}
+
+/// The entries of a compaction, as they change.
+async fn compactions(talk: &mut Talk, message: impl Into<Message>) -> Vec<serde_json::Value> {
+    talk.session.prompt(message).await.unwrap();
+    let mut all = Vec::new();
+    loop {
+        match talk.next().await {
+            Output::Entry { kind: ItemKind::Compaction, content, .. } => all.push(content),
+            Output::Ended(_) => return all,
+            _ => {}
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_shorter_conversation_says_who_wanted_it_and_what_it_saved() {
+    let mut talk = talk("").await;
+    assert_eq!(compactions(&mut talk, "used 900 1000").await, [json!(null); 0]);
+    let all = compactions(&mut talk, "say a\ncompact completed 50 1000\nsay b\nused 70 1000").await;
+    let expected =
+        json!({ "started_by": "harness", "status": "completed", "tokens_before": 900, "tokens_after": 50 });
+    assert_eq!((all.len(), &all[0]["status"], all.last()), (3, &json!("in_progress"), Some(&expected)));
+
+    let all = compactions(&mut talk, command("/compact failed No model")).await;
+    let expected =
+        json!({ "started_by": "user", "status": "failed", "tokens_before": 70, "error": "No model" });
+    assert_eq!(all.last(), Some(&expected));
 }
 
 #[tokio::test]

@@ -1,0 +1,32 @@
+{
+  "data": {
+    "kinds": [
+      {
+        "can_pause": false,
+        "cannot": [],
+        "longest_minutes": 1440,
+        "name": "example",
+        "problem": null,
+        "runs_in": "local_sandbox",
+        "title": "Example sandbox"
+      }
+    ],
+    "sandboxes": [],
+    "saving": {
+      "on_delete": false,
+      "on_loss": true
+    },
+    "unknown": [
+      {
+        "fate": "undecided",
+        "id": "sbx_00000000000000000000000000000001",
+        "is_running": true,
+        "is_there": true,
+        "kind": "example",
+        "problem": null,
+        "since_ms": null
+      }
+    ]
+  },
+  "seq": 199
+}

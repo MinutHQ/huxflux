@@ -1,0 +1,303 @@
+{
+  "data": [
+    {
+      "at_ms": 1773566460000,
+      "content": {
+        "text": "I need to know which servers the app may use at night."
+      },
+      "ended_at_ms": null,
+      "id": "ent_00000000000000000000000000000087",
+      "kind": "text",
+      "pinned_at_ms": null,
+      "position": 118,
+      "reactions": [],
+      "seq": 390,
+      "turn": "trn_00000000000000000000000000000083"
+    },
+    {
+      "at_ms": 1773566460000,
+      "content": {
+        "content": [
+          {
+            "content": {
+              "text": "You have no task. Say which one.",
+              "type": "text"
+            },
+            "type": "content"
+          }
+        ],
+        "kind": "other",
+        "rawInput": {
+          "comment": "Which servers may the app use at night?",
+          "state": "blocked"
+        },
+        "status": "completed",
+        "title": "save_task",
+        "toolCallId": "call-10"
+      },
+      "ended_at_ms": 1773566460000,
+      "id": "ent_00000000000000000000000000000086",
+      "kind": "tool_call",
+      "pinned_at_ms": null,
+      "position": 116,
+      "reactions": [],
+      "seq": 388,
+      "turn": "trn_00000000000000000000000000000083"
+    },
+    {
+      "at_ms": 1773566460000,
+      "content": {
+        "content": [
+          {
+            "content": {
+              "text": "fn sync() {\n    step(1);\n    step(2);\n    step(3);\n    step(4);\n    step(5);\n    step(6);\n    step(7);\n    step(8);\n    step(9);\n    step(10);\n    step(11);\n    step(12);\n    step(13);\n    step(14);\n    step(15);\n    step(16);\n    step(17);\n    step(18);\n    step(19);\n    step(20);\n    step(21);\n    step(22);\n    step(23);\n    step(24);\n    step(25);\n    step(26);\n    step(27);\n    step(28);\n    step(29);\n    step(30);\n}\n",
+              "type": "text"
+            },
+            "type": "content"
+          }
+        ],
+        "kind": "read",
+        "rawInput": {
+          "path": "src/sync.rs"
+        },
+        "status": "completed",
+        "title": "Read src/sync.rs",
+        "toolCallId": "call-9"
+      },
+      "ended_at_ms": 1773566460000,
+      "id": "ent_00000000000000000000000000000085",
+      "kind": "tool_call",
+      "pinned_at_ms": null,
+      "position": 114,
+      "reactions": [],
+      "seq": 386,
+      "turn": "trn_00000000000000000000000000000083"
+    },
+    {
+      "at_ms": 1773566460000,
+      "content": {
+        "about": "project:prj_0000000000000000000000000000005c",
+        "approval": null,
+        "author": {
+          "kind": "huxflux"
+        },
+        "command": false,
+        "files": [],
+        "reply_to": null,
+        "tags": [],
+        "text": "#2 \"Update saved maps at night\" is blocked and needs you: Which servers may the app use at night?"
+      },
+      "ended_at_ms": null,
+      "id": "ent_00000000000000000000000000000082",
+      "kind": "message",
+      "pinned_at_ms": null,
+      "position": 113,
+      "reactions": [],
+      "seq": 383,
+      "turn": "trn_00000000000000000000000000000083"
+    },
+    {
+      "at_ms": 1773565980000,
+      "content": {
+        "text": "Two workers have started. The screen waits until the tiles can be saved."
+      },
+      "ended_at_ms": null,
+      "id": "ent_00000000000000000000000000000078",
+      "kind": "text",
+      "pinned_at_ms": null,
+      "position": 100,
+      "reactions": [],
+      "seq": 352,
+      "turn": "trn_00000000000000000000000000000061"
+    },
+    {
+      "at_ms": 1773565980000,
+      "content": {
+        "content": [
+          {
+            "content": {
+              "text": "Started agt_00000000000000000000000000000072.",
+              "type": "text"
+            },
+            "type": "content"
+          }
+        ],
+        "kind": "other",
+        "rawInput": {
+          "task": 2
+        },
+        "status": "completed",
+        "title": "start_worker",
+        "toolCallId": "call-6"
+      },
+      "ended_at_ms": 1773565980000,
+      "id": "ent_00000000000000000000000000000071",
+      "kind": "tool_call",
+      "pinned_at_ms": null,
+      "position": 97,
+      "reactions": [],
+      "seq": 337,
+      "turn": "trn_00000000000000000000000000000061"
+    },
+    {
+      "at_ms": 1773565980000,
+      "content": {
+        "content": [
+          {
+            "content": {
+              "text": "Started agt_0000000000000000000000000000006b.",
+              "type": "text"
+            },
+            "type": "content"
+          }
+        ],
+        "kind": "other",
+        "rawInput": {
+          "task": 1
+        },
+        "status": "completed",
+        "title": "start_worker",
+        "toolCallId": "call-5"
+      },
+      "ended_at_ms": 1773565980000,
+      "id": "ent_0000000000000000000000000000006a",
+      "kind": "tool_call",
+      "pinned_at_ms": null,
+      "position": 94,
+      "reactions": [],
+      "seq": 322,
+      "turn": "trn_00000000000000000000000000000061"
+    },
+    {
+      "at_ms": 1773565980000,
+      "content": {
+        "content": [
+          {
+            "content": {
+              "text": "Saved. #3 planned: Screen for saved maps (after #1)",
+              "type": "text"
+            },
+            "type": "content"
+          }
+        ],
+        "kind": "other",
+        "rawInput": {
+          "after": [
+            1
+          ],
+          "text": "List them with their size, and let people delete them.",
+          "title": "Screen for saved maps"
+        },
+        "status": "completed",
+        "title": "save_task",
+        "toolCallId": "call-4"
+      },
+      "ended_at_ms": 1773565980000,
+      "id": "ent_00000000000000000000000000000068",
+      "kind": "tool_call",
+      "pinned_at_ms": null,
+      "position": 92,
+      "reactions": [],
+      "seq": 319,
+      "turn": "trn_00000000000000000000000000000061"
+    },
+    {
+      "at_ms": 1773565980000,
+      "content": {
+        "content": [
+          {
+            "content": {
+              "text": "Saved. #2 ready: Update saved maps at night",
+              "type": "text"
+            },
+            "type": "content"
+          }
+        ],
+        "kind": "other",
+        "rawInput": {
+          "text": "Only with Wi-Fi and while charging.",
+          "title": "Update saved maps at night"
+        },
+        "status": "completed",
+        "title": "save_task",
+        "toolCallId": "call-3"
+      },
+      "ended_at_ms": 1773565980000,
+      "id": "ent_00000000000000000000000000000066",
+      "kind": "tool_call",
+      "pinned_at_ms": null,
+      "position": 90,
+      "reactions": [],
+      "seq": 316,
+      "turn": "trn_00000000000000000000000000000061"
+    },
+    {
+      "at_ms": 1773565980000,
+      "content": {
+        "content": [
+          {
+            "content": {
+              "text": "Saved. #1 ready: Save map tiles on the phone",
+              "type": "text"
+            },
+            "type": "content"
+          }
+        ],
+        "kind": "other",
+        "rawInput": {
+          "text": "Keep the tiles of a region in a file.",
+          "title": "Save map tiles on the phone"
+        },
+        "status": "completed",
+        "title": "save_task",
+        "toolCallId": "call-2"
+      },
+      "ended_at_ms": 1773565980000,
+      "id": "ent_00000000000000000000000000000064",
+      "kind": "tool_call",
+      "pinned_at_ms": null,
+      "position": 88,
+      "reactions": [],
+      "seq": 313,
+      "turn": "trn_00000000000000000000000000000061"
+    },
+    {
+      "at_ms": 1773565980000,
+      "content": {
+        "text": "This needs three parts: saving tiles, keeping them up to date, and a screen for it."
+      },
+      "ended_at_ms": null,
+      "id": "ent_00000000000000000000000000000063",
+      "kind": "thinking",
+      "pinned_at_ms": null,
+      "position": 87,
+      "reactions": [],
+      "seq": 312,
+      "turn": "trn_00000000000000000000000000000061"
+    },
+    {
+      "at_ms": 1773565980000,
+      "content": {
+        "about": "project:prj_0000000000000000000000000000005c",
+        "approval": null,
+        "author": {
+          "kind": "huxflux"
+        },
+        "command": false,
+        "files": [],
+        "reply_to": null,
+        "tags": [],
+        "text": "You lead the project \"Offline maps\" now.\n\nPeople can use maps without a connection.\n\nLimits: 3 workers at once, 2000000 tokens.\n\nNothing else is planned or running."
+      },
+      "ended_at_ms": null,
+      "id": "ent_00000000000000000000000000000060",
+      "kind": "message",
+      "pinned_at_ms": null,
+      "position": 86,
+      "reactions": [],
+      "seq": 308,
+      "turn": "trn_00000000000000000000000000000061"
+    }
+  ],
+  "seq": 412
+}

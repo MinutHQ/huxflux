@@ -1,0 +1,93 @@
+{
+  "data": [
+    {
+      "agent": null,
+      "answer_at": "/v1/sandboxes/sbx_00000000000000000000000000000001",
+      "answers": [
+        {
+          "address": "/v1/sandboxes/sbx_00000000000000000000000000000001/keep",
+          "body": {},
+          "destroys": false,
+          "inputs": [],
+          "label": "Keep it",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/sandboxes/sbx_00000000000000000000000000000001?discard_work=true",
+          "body": null,
+          "destroys": true,
+          "inputs": [],
+          "label": "Delete it",
+          "method": "DELETE",
+          "opens_page": false
+        }
+      ],
+      "asked_by": null,
+      "dismiss_at": null,
+      "key": "unknown-sandbox:sbx_00000000000000000000000000000001",
+      "kind": "unknown_sandbox",
+      "project": null,
+      "pull": null,
+      "since_ms": 1772434800000,
+      "task": null,
+      "text": "This hub doesn't know this sandbox, such as after it was restored from an old copy. It can hold work that is nowhere else, and may cost money. Look there first. Then delete it, or keep it.",
+      "title": "Unknown sandbox (example)"
+    },
+    {
+      "agent": "agt_0000000000000000000000000000002a",
+      "answer_at": "/v1/agents/agt_0000000000000000000000000000002a/messages",
+      "answers": [
+        {
+          "address": "/v1/agents/agt_0000000000000000000000000000002a/messages",
+          "body": {
+            "text": "Go on."
+          },
+          "destroys": false,
+          "inputs": [],
+          "label": "Go on",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/agents/agt_0000000000000000000000000000002a/messages",
+          "body": {},
+          "destroys": false,
+          "inputs": [
+            {
+              "at": "/text",
+              "is_needed": true,
+              "label": "Message",
+              "takes": {
+                "kind": "text"
+              }
+            }
+          ],
+          "label": "Write a message",
+          "method": "POST",
+          "opens_page": false
+        },
+        {
+          "address": "/v1/turns/trn_0000000000000000000000000000002d/dismiss",
+          "body": {},
+          "destroys": false,
+          "inputs": [],
+          "label": "Leave it",
+          "method": "POST",
+          "opens_page": false
+        }
+      ],
+      "asked_by": null,
+      "dismiss_at": "/v1/turns/trn_0000000000000000000000000000002d/dismiss",
+      "key": "trn_0000000000000000000000000000002d",
+      "kind": "failed",
+      "project": null,
+      "pull": null,
+      "since_ms": 1773559560000,
+      "task": null,
+      "text": "Scripted agent said: The model is overloaded. Try again later.",
+      "title": "Crash when the battery is low"
+    }
+  ],
+  "seq": 199
+}

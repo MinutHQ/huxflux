@@ -1,0 +1,25 @@
+[package]
+name = "huxflux-vcs"
+description = "The standard for version control, and plain folders"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+flate2 = "1"
+huxflux-kernel.workspace = true
+huxflux-protocol.workspace = true
+serde.workspace = true
+similar.workspace = true
+tar = { version = "0.4", default-features = false }
+tokio = { workspace = true, features = ["fs"] }
+
+[dev-dependencies]
+huxflux-testkit.workspace = true
+tempfile.workspace = true

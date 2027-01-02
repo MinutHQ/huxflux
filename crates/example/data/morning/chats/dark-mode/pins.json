@@ -1,0 +1,25 @@
+{
+  "data": [
+    {
+      "at_ms": 1773558240000,
+      "content": {
+        "text": "Done. The map now gets darker together with the rest of the app."
+      },
+      "ended_at_ms": null,
+      "id": "ent_0000000000000000000000000000001a",
+      "kind": "text",
+      "pinned_at_ms": 1773558780000,
+      "position": 35,
+      "reactions": [
+        {
+          "at_ms": 1773558780000,
+          "by": "user",
+          "emoji": "👍"
+        }
+      ],
+      "seq": 107,
+      "turn": "trn_00000000000000000000000000000013"
+    }
+  ],
+  "seq": 199
+}

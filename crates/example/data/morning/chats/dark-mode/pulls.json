@@ -1,0 +1,49 @@
+{
+  "data": [
+    {
+      "attention": [],
+      "checks": "running",
+      "host": "code.example",
+      "id": "pul_00000000000000000000000000000029",
+      "links": [
+        {
+          "agent": "agt_00000000000000000000000000000007",
+          "is_by_user": true
+        }
+      ],
+      "merge": {
+        "is_queued": false,
+        "mergeable": "no",
+        "note": null,
+        "reasons": [
+          "checks_pending"
+        ]
+      },
+      "number": 41,
+      "problem": null,
+      "read_at_ms": 1773560040000,
+      "repository": "lantern/lantern-app",
+      "review_requests": [],
+      "summary": {
+        "author": "robin",
+        "base": "main",
+        "closed_at_ms": null,
+        "commit": "0000000000000000000000000000000000000029",
+        "created_at_ms": 1773558900000,
+        "from": "lantern/lantern-app",
+        "line": "huxflux/dark-mode",
+        "lines": {
+          "added": 130,
+          "removed": 20
+        },
+        "number": 41,
+        "state": "open",
+        "title": "Add a dark mode",
+        "updated_at_ms": 1773558900000,
+        "url": "https://code.example/lantern/lantern-app/pull/41"
+      },
+      "user_merge": null
+    }
+  ],
+  "seq": 199
+}

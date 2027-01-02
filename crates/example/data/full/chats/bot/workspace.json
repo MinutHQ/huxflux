@@ -1,0 +1,15 @@
+{
+  "data": {
+    "base": null,
+    "failure": null,
+    "folder": "/example/runner/workspaces/wsp_00000000000000000000000000000206",
+    "id": "wsp_00000000000000000000000000000206",
+    "line": null,
+    "machine": "mch_00000000000000000000000000000002",
+    "operation": null,
+    "repository": null,
+    "state": "ready",
+    "used_folder": null
+  },
+  "seq": 1610
+}

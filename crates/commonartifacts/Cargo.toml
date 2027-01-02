@@ -1,0 +1,18 @@
+[package]
+name = "huxflux-commonartifacts"
+description = "The Common Artifacts protocol: packages, what is sent over the API, and the rules for servers and clients"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license = "MIT"
+
+[lints]
+workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+url.workspace = true
+utoipa.workspace = true

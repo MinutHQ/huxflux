@@ -1,0 +1,47 @@
+[package]
+name = "huxflux-testkit"
+description = "A temporary hub, a fake runner and shared test suites. Dev-dependency only"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+aws-lc-rs.workspace = true
+axum = { workspace = true, features = ["form"] }
+base64.workspace = true
+flate2.workspace = true
+futures-util.workspace = true
+huxflux-access.workspace = true
+huxflux-files.workspace = true
+huxflux-kernel.workspace = true
+huxflux-machines.workspace = true
+huxflux-policy.workspace = true
+huxflux-protocol.workspace = true
+huxflux-relay.workspace = true
+huxflux-store.workspace = true
+huxflux-tools.workspace = true
+huxflux-tunnel.workspace = true
+huxflux-vcs.workspace = true
+jiff.workspace = true
+minisign.workspace = true
+rcgen = { workspace = true, features = ["x509-parser"] }
+huxflux-web.workspace = true
+reqwest.workspace = true
+rusqlite.workspace = true
+rustls = { workspace = true, features = ["aws_lc_rs", "tls12"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tar.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "net", "process"] }
+tokio-rustls.workspace = true
+tokio-tungstenite.workspace = true
+tokio-util.workspace = true
+url.workspace = true
+x509-parser = { version = "0.18", default-features = false }

@@ -13,6 +13,19 @@ Run via the matching gate agent (`gate-typecheck`, `gate-build`, `gate-test`, `g
 - **Test:** `pnpm test` (Vitest, run targeted via the `gate-test` agent; never the full suite unless asked)
 - **Lint:** `pnpm lint` (eslint over the whole monorepo, plus `check-domains` and `check-migrations` structural checks)
 
+**Rust (`crates/`, the new server):** all four must pass, and CI runs them with warnings as errors.
+
+- `cargo fmt --all --check`
+- `cargo xtask` (crate layers, file size, file names, where SQL may live, no global state, tests for business rules and commands)
+- `cargo clippy --workspace --all-targets --locked -- -D warnings`
+- `cargo nextest run --workspace --locked` (install once with `cargo install cargo-nextest --locked`; `cargo test` also works, but slower)
+
+While working, run only your crate: `cargo nextest run -p huxflux-<crate>`. Each crate has one test program, so a new test file is listed in `tests/main.rs`.
+
+Business logic comes with unit and integration tests in the same change. For turns, queued messages, changed files, Git and GitHub, first read "Areas that must not repeat today's bugs" in `plans/002-server-architecture.md`. Every bug fix starts with a test that fails without it.
+
+CI also runs `cargo deny check` for vulnerabilities, licences and dependency sources, and [Vale](https://github.com/vale-cli/vale) on comments: `vale sync` once, then `vale --no-skip crates`. Its rules are in `.vale/Huxflux/`.
+
 If a gate command stops working, fix it. Do not bypass it.
 
 ## When to test
@@ -47,10 +60,16 @@ apps/
   server/      Node + Fastify + Drizzle SQLite. The orchestrator backend.
   docs/        Next.js docs site. Content-driven, not domain-shaped.
   marketing/   Static HTML experiments. Not part of the build pipeline.
+crates/        The new server, in Rust. Replaces apps/server when ready. See plans/002-server-architecture.md.
 packages/
   shared/      Cross-platform types, hooks, API client, websocket logic.
   ui/          Headless / shadcn primitives. Used by web (and mobile where compatible).
   tokens/      Design tokens (CSS variables, TS exports).
+  common-artifacts/ Exchanges artifacts between systems. This and the next three stand alone: nothing of Huxflux in them.
+  artifact-editor/ Edits an artifact together with others, in a page or in the web view of an app.
+  common-artifacts-editing/ The server's side of it, in TypeScript. Its WebAssembly part comes from crates/merging.
+  common-artifacts-example/ A small server, web page and Mac app with all of them.
+  relay-client/ Reaches a hub through a relay from a web page. Its WebAssembly part comes from crates/browser.
 ```
 
 Web, server, mobile, `packages/shared`, `packages/ui` all use the `domains/` pattern below. Desktop wraps web. Docs and marketing keep their own shape but each has its own CLAUDE.md.
@@ -123,6 +142,10 @@ Most of these are eslint-enforced (`no-restricted-syntax`, `no-restricted-import
 - **shadcn primitives:** `packages/ui` is the source. Do not re-implement Button/Switch/Select/etc. in app code.
 - **Dark mode:** `dark` class lives on `<html>` (set in `index.html`). Never in CSS.
 - **Buttons:** `variant` + `size` props from the radix-nova preset. Common sizes: `icon-xs`, `icon-sm`, `sm`, `default`. Common variants: `ghost`, `outline`, `default`.
+
+## Comments
+
+Most code needs none. Write one only for what the code can't say: a reason, a trap, or a rule callers must follow. Never repeat a name, describe the next line, or tell the history of a change. If code needs explaining, first try a better name. In `crates/`, `cargo xtask` rejects more than three comment lines in a row, dividers and commented-out code, and Vale rejects comments over 40 words and filler such as "note that". Vale's suggestions don't block: read them and use judgement.
 
 ## Naming Conventions
 

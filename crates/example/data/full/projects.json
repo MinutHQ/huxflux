@@ -1,0 +1,198 @@
+{
+  "data": [
+    {
+      "agents": [
+        "agt_000000000000000000000000000001f7",
+        "agt_000000000000000000000000000001f9"
+      ],
+      "busy_workers": [],
+      "choices": {
+        "allowed": null,
+        "default": null,
+        "note": null
+      },
+      "created_at_ms": 1773570544000,
+      "created_by": "user",
+      "gates": [],
+      "goal": "All buttons can be read aloud.",
+      "id": "prj_000000000000000000000000000001f6",
+      "leader": "agt_000000000000000000000000000001f7",
+      "lines": [
+        {
+          "line": "huxflux/accessible-buttons-01f6",
+          "machine": "mch_00000000000000000000000000000002",
+          "repository": "rep_00000000000000000000000000000003"
+        }
+      ],
+      "link": null,
+      "merges": [],
+      "name": "Accessible buttons",
+      "needs_attention": "goal_reached",
+      "pinned_at_ms": null,
+      "preset": null,
+      "proposal": null,
+      "proposed_at_ms": null,
+      "reached_at_ms": 1773570544000,
+      "state": "active",
+      "tokens": 800000,
+      "unread": true,
+      "used": {
+        "cached": 18000,
+        "new": 6000
+      },
+      "workers": 1
+    },
+    {
+      "agents": [
+        "agt_000000000000000000000000000001f3"
+      ],
+      "busy_workers": [],
+      "choices": {
+        "allowed": null,
+        "default": null,
+        "note": null
+      },
+      "created_at_ms": 1773570424000,
+      "created_by": "user",
+      "gates": [],
+      "goal": "Search answers within a tenth of a second.",
+      "id": "prj_000000000000000000000000000001f2",
+      "leader": "agt_000000000000000000000000000001f3",
+      "lines": [],
+      "link": null,
+      "merges": [],
+      "name": "Faster search",
+      "needs_attention": "tokens_used_up",
+      "pinned_at_ms": null,
+      "preset": null,
+      "proposal": null,
+      "proposed_at_ms": null,
+      "reached_at_ms": null,
+      "state": "active",
+      "tokens": 20000,
+      "unread": true,
+      "used": {
+        "cached": 9000,
+        "new": 22000
+      },
+      "workers": 2
+    },
+    {
+      "agents": [
+        "agt_000000000000000000000000000001ee"
+      ],
+      "busy_workers": [],
+      "choices": {
+        "allowed": null,
+        "default": null,
+        "note": null
+      },
+      "created_at_ms": 1773570304000,
+      "created_by": "user",
+      "gates": [],
+      "goal": "People can import photos from their camera.",
+      "id": "prj_000000000000000000000000000001ed",
+      "leader": "agt_000000000000000000000000000001ee",
+      "lines": [],
+      "link": null,
+      "merges": [],
+      "name": "Import photos from cameras",
+      "needs_attention": null,
+      "pinned_at_ms": null,
+      "preset": "supervised",
+      "proposal": null,
+      "proposed_at_ms": null,
+      "reached_at_ms": null,
+      "state": "active",
+      "tokens": 500000,
+      "unread": true,
+      "used": {
+        "cached": 0,
+        "new": 0
+      },
+      "workers": 2
+    },
+    {
+      "agents": [
+        "agt_000000000000000000000000000001e7"
+      ],
+      "busy_workers": [],
+      "choices": {
+        "allowed": null,
+        "default": null,
+        "note": null
+      },
+      "created_at_ms": 1773570064000,
+      "created_by": "agt_000000000000000000000000000001e7",
+      "gates": [],
+      "goal": "Hikes that show where flowers bloom.",
+      "id": "prj_000000000000000000000000000001e9",
+      "leader": "agt_000000000000000000000000000001e7",
+      "lines": [],
+      "link": null,
+      "merges": [],
+      "name": "Spring version",
+      "needs_attention": "proposal",
+      "pinned_at_ms": null,
+      "preset": null,
+      "proposal": {
+        "goal": "Hikes that show where flowers bloom.",
+        "name": "Spring version",
+        "tokens": 3000000,
+        "uses": [],
+        "workers": 4
+      },
+      "proposed_at_ms": 1773570064000,
+      "reached_at_ms": null,
+      "state": "draft",
+      "tokens": null,
+      "unread": true,
+      "used": {
+        "cached": 0,
+        "new": 0
+      },
+      "workers": null
+    },
+    {
+      "agents": [
+        "agt_0000000000000000000000000000005d",
+        "agt_0000000000000000000000000000006b",
+        "agt_00000000000000000000000000000072"
+      ],
+      "busy_workers": [
+        "agt_0000000000000000000000000000006b",
+        "agt_00000000000000000000000000000072"
+      ],
+      "choices": {
+        "allowed": null,
+        "default": null,
+        "note": null
+      },
+      "created_at_ms": 1773565980000,
+      "created_by": "user",
+      "gates": [],
+      "goal": "People can use maps without a connection.",
+      "id": "prj_0000000000000000000000000000005c",
+      "leader": "agt_0000000000000000000000000000005d",
+      "lines": [],
+      "link": null,
+      "merges": [],
+      "name": "Offline maps",
+      "needs_attention": null,
+      "pinned_at_ms": 1773568264000,
+      "preset": null,
+      "proposal": null,
+      "proposed_at_ms": null,
+      "reached_at_ms": null,
+      "state": "active",
+      "tokens": 2000000,
+      "unread": true,
+      "used": {
+        "cached": 9000,
+        "new": 22000
+      },
+      "workers": 3
+    }
+  ],
+  "seq": 1610
+}

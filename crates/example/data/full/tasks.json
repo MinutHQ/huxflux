@@ -1,0 +1,257 @@
+{
+  "data": [
+    {
+      "blocked": null,
+      "check": {
+        "artifacts": [],
+        "problem": null,
+        "results": [],
+        "revision": "bff25dd21cdd8695559a6e7ee5c088e629a0135b",
+        "round": 1,
+        "started_at_ms": 1773566100000,
+        "state": "review"
+      },
+      "created_at_ms": 1773565980000,
+      "created_by": "agt_0000000000000000000000000000005d",
+      "depends_on": [],
+      "gates": [],
+      "id": "tsk_00000000000000000000000000000065",
+      "link": null,
+      "needs_attention": "review",
+      "number": 1,
+      "project": "prj_0000000000000000000000000000005c",
+      "repository": "rep_00000000000000000000000000000003",
+      "repository_choice": null,
+      "state": "checking",
+      "title": "Save map tiles on the phone",
+      "waits_for": [],
+      "worker": {
+        "activity": "idle",
+        "agent": "agt_0000000000000000000000000000006b",
+        "line": "huxflux/save-map-tiles-on-the-phone",
+        "name": "Save map tiles on the phone",
+        "workspace": "wsp_0000000000000000000000000000006c"
+      }
+    },
+    {
+      "blocked": {
+        "by": "agt_00000000000000000000000000000072",
+        "reason": "Which servers may the app use at night?",
+        "waits_for": "leader"
+      },
+      "check": null,
+      "created_at_ms": 1773565980000,
+      "created_by": "agt_0000000000000000000000000000005d",
+      "depends_on": [],
+      "gates": [],
+      "id": "tsk_00000000000000000000000000000067",
+      "link": null,
+      "needs_attention": null,
+      "number": 2,
+      "project": "prj_0000000000000000000000000000005c",
+      "repository": "rep_00000000000000000000000000000003",
+      "repository_choice": null,
+      "state": "blocked",
+      "title": "Update saved maps at night",
+      "waits_for": [],
+      "worker": {
+        "activity": "idle",
+        "agent": "agt_00000000000000000000000000000072",
+        "line": "huxflux/update-saved-maps-at-night",
+        "name": "Update saved maps at night",
+        "workspace": "wsp_00000000000000000000000000000073"
+      }
+    },
+    {
+      "blocked": null,
+      "check": null,
+      "created_at_ms": 1773565980000,
+      "created_by": "agt_0000000000000000000000000000005d",
+      "depends_on": [
+        "tsk_00000000000000000000000000000065"
+      ],
+      "gates": [],
+      "id": "tsk_00000000000000000000000000000069",
+      "link": null,
+      "needs_attention": null,
+      "number": 3,
+      "project": "prj_0000000000000000000000000000005c",
+      "repository": "rep_00000000000000000000000000000003",
+      "repository_choice": null,
+      "state": "planned",
+      "title": "Screen for saved maps",
+      "waits_for": [
+        "tsk_00000000000000000000000000000065"
+      ],
+      "worker": null
+    },
+    {
+      "blocked": null,
+      "check": null,
+      "created_at_ms": 1773570304000,
+      "created_by": "agt_000000000000000000000000000001ee",
+      "depends_on": [],
+      "gates": [],
+      "id": "tsk_000000000000000000000000000001f0",
+      "link": null,
+      "needs_attention": null,
+      "number": 4,
+      "project": "prj_000000000000000000000000000001ed",
+      "repository": "rep_00000000000000000000000000000003",
+      "repository_choice": null,
+      "state": "ready",
+      "title": "Read photos from a camera",
+      "waits_for": [],
+      "worker": null
+    },
+    {
+      "blocked": null,
+      "check": null,
+      "created_at_ms": 1773570424000,
+      "created_by": "agt_000000000000000000000000000001f3",
+      "depends_on": [],
+      "gates": [],
+      "id": "tsk_000000000000000000000000000001f5",
+      "link": null,
+      "needs_attention": null,
+      "number": 5,
+      "project": "prj_000000000000000000000000000001f2",
+      "repository": "rep_00000000000000000000000000000004",
+      "repository_choice": null,
+      "state": "ready",
+      "title": "Measure the search",
+      "waits_for": [],
+      "worker": null
+    },
+    {
+      "blocked": {
+        "by": "agt_000000000000000000000000000001fc",
+        "reason": "Two offers cost the same. Which one should we take?",
+        "waits_for": "user"
+      },
+      "check": null,
+      "created_at_ms": 1773570724000,
+      "created_by": "user",
+      "depends_on": [],
+      "gates": [],
+      "id": "tsk_000000000000000000000000000001fb",
+      "link": null,
+      "needs_attention": "blocked",
+      "number": 7,
+      "project": null,
+      "repository": null,
+      "repository_choice": null,
+      "state": "blocked",
+      "title": "Choose a new map provider",
+      "waits_for": [],
+      "worker": {
+        "activity": "idle",
+        "agent": "agt_000000000000000000000000000001fc",
+        "line": null,
+        "name": "Choose a new map provider",
+        "workspace": "wsp_000000000000000000000000000001fd"
+      }
+    },
+    {
+      "blocked": null,
+      "check": null,
+      "created_at_ms": 1773570724000,
+      "created_by": "user",
+      "depends_on": [],
+      "gates": [],
+      "id": "tsk_000000000000000000000000000001fe",
+      "link": null,
+      "needs_attention": "repository",
+      "number": 8,
+      "project": null,
+      "repository": null,
+      "repository_choice": {
+        "options": [
+          {
+            "percent": null,
+            "repository": "rep_00000000000000000000000000000003"
+          },
+          {
+            "percent": null,
+            "repository": "rep_00000000000000000000000000000004"
+          },
+          {
+            "percent": null,
+            "repository": "rep_00000000000000000000000000000092"
+          }
+        ],
+        "state": "ask"
+      },
+      "state": "ready",
+      "title": "Something is slow",
+      "waits_for": [],
+      "worker": null
+    },
+    {
+      "blocked": null,
+      "check": null,
+      "created_at_ms": 1773570724000,
+      "created_by": "user",
+      "depends_on": [],
+      "gates": [],
+      "id": "tsk_000000000000000000000000000001ff",
+      "link": null,
+      "needs_attention": "worker_stopped",
+      "number": 9,
+      "project": null,
+      "repository": "rep_00000000000000000000000000000003",
+      "repository_choice": {
+        "state": "by_user"
+      },
+      "state": "working",
+      "title": "Look at the crash reports of last week",
+      "waits_for": [],
+      "worker": {
+        "activity": "idle",
+        "agent": "agt_00000000000000000000000000000200",
+        "line": "huxflux/look-at-the-crash-reports-of-last-week",
+        "name": "Look at the crash reports of last week",
+        "workspace": "wsp_00000000000000000000000000000201"
+      }
+    },
+    {
+      "blocked": null,
+      "check": null,
+      "created_at_ms": 1773570724000,
+      "created_by": "user",
+      "depends_on": [],
+      "gates": [],
+      "id": "tsk_00000000000000000000000000000202",
+      "link": null,
+      "needs_attention": null,
+      "number": 10,
+      "project": null,
+      "repository": null,
+      "repository_choice": null,
+      "state": "ready",
+      "title": "Order stickers for the fair",
+      "waits_for": [],
+      "worker": null
+    },
+    {
+      "blocked": null,
+      "check": null,
+      "created_at_ms": 1773570724000,
+      "created_by": "user",
+      "depends_on": [],
+      "gates": [],
+      "id": "tsk_00000000000000000000000000000203",
+      "link": null,
+      "needs_attention": null,
+      "number": 11,
+      "project": null,
+      "repository": null,
+      "repository_choice": null,
+      "state": "ready",
+      "title": "Ask hikers in all five regions which paths they miss, and which ones are closed for most of the year",
+      "waits_for": [],
+      "worker": null
+    }
+  ],
+  "seq": 1610
+}

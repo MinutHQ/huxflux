@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Huxflux",
+  "version": "0.1",
+  "description": "Lets a worker that you chose use a tab of its own in this browser. It can't see your other tabs.",
+  "minimum_chrome_version": "120",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnSbd1BXybrVRJj/l3i3MZJ7FMLcRn7SxDTCMGum8f/E0I7RZ0qHfybLcN3utnCW3qJp7iQCee7iUGrGrsSnlgDL/yzZr1vOqve/UU8CYqXofL1SXFNti2qRYfEZDedI5Nob/2JtFyH7ync5nkcO35Dr2BZ+79nkviNOnFLOzFkJWC7u1b8zWfNn8o/ErVNNKpm5p4xg0VsYk8ExHSy625KftlFR/YnMQuGa5w+PbslXVYahtfHr23ABRbhsbP6iwADZQxgo/544gF1DklAZXinA2tgJJSVDgSQ4NB8gcujJCq8p3ehlbj+xTRfIbjNgjrmqYCDwjDerr+pcsrFokgwIDAQAB",
+  "permissions": ["debugger", "nativeMessaging", "storage"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_title": "Huxflux", "default_popup": "popup.html" },
+  "incognito": "not_allowed",
+  "externally_connectable": { "ids": [], "matches": [] }
+}

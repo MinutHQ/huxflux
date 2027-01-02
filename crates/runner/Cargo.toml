@@ -1,0 +1,70 @@
+[package]
+name = "huxflux-runner"
+description = "Runs agents and their workspaces on one machine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+autotests = false
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+futures-util.workspace = true
+huxflux-blackbox.workspace = true
+huxflux-chrome.workspace = true
+huxflux-computer.workspace = true
+huxflux-git.workspace = true
+huxflux-harness.workspace = true
+huxflux-hux.workspace = true
+huxflux-kernel.workspace = true
+huxflux-live.workspace = true
+huxflux-pages.workspace = true
+huxflux-processes.workspace = true
+huxflux-protocol.workspace = true
+huxflux-sandbox.workspace = true
+huxflux-vcs.workspace = true
+huxflux-watcher.workspace = true
+jiff.workspace = true
+reqwest.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "net"] }
+tokio-util.workspace = true
+tracing.workspace = true
+url.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+pty-process.workspace = true
+rustix.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+futures-util.workspace = true
+huxflux-access.workspace = true
+huxflux-agents.workspace = true
+huxflux-artifacts.workspace = true
+huxflux-files.workspace = true
+huxflux-machines.workspace = true
+huxflux-policy.workspace = true
+huxflux-profiles.workspace = true
+huxflux-sandboxes.workspace = true
+huxflux-store.workspace = true
+huxflux-tasks.workspace = true
+huxflux-testkit.workspace = true
+huxflux-tools.workspace = true
+huxflux-usage.workspace = true
+huxflux-web.workspace = true
+huxflux-workspaces.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

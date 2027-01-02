@@ -1,0 +1,18 @@
+id = "example.notes"
+name = "Notes"
+description = "Lets agents keep notes that other agents can find."
+version = "1.0.0"
+protocol = 1
+
+[server]
+command = ["node", "main.ts"]
+
+[[tools]]
+name = "notes_add"
+description = "Save a note that every agent can find later."
+input = { type = "object", properties = { text = { type = "string" } }, required = ["text"] }
+
+[[tools]]
+name = "notes_find"
+description = "Find notes that contain a word."
+input = { type = "object", properties = { word = { type = "string" } }, required = ["word"] }

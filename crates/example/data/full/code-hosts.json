@@ -1,0 +1,53 @@
+{
+  "data": [
+    {
+      "capabilities": [
+        "set_draft",
+        "ask_reviewers",
+        "merge"
+      ],
+      "id": "code.example",
+      "is_checking": false,
+      "name": "Code Example",
+      "problem": null,
+      "pull": "pull request",
+      "repositories": {},
+      "waits_until_ms": null
+    },
+    {
+      "capabilities": [
+        "set_draft",
+        "ask_reviewers",
+        "merge"
+      ],
+      "id": "code.meadow.example",
+      "is_checking": false,
+      "name": "Meadow Code",
+      "problem": {
+        "code": "not_signed_in",
+        "message": "Sign in to Meadow Code where the hub runs."
+      },
+      "pull": "pull request",
+      "repositories": {},
+      "waits_until_ms": 1773571984000
+    },
+    {
+      "capabilities": [
+        "set_draft",
+        "ask_reviewers",
+        "merge"
+      ],
+      "id": "code.harbour.example",
+      "is_checking": false,
+      "name": "Harbour Code",
+      "problem": {
+        "code": "rate_limited",
+        "message": "Harbour Code allows no more requests for now."
+      },
+      "pull": "pull request",
+      "repositories": {},
+      "waits_until_ms": 1773573424000
+    }
+  ],
+  "seq": 1610
+}

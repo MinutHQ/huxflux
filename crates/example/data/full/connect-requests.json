@@ -1,0 +1,14 @@
+{
+  "data": [
+    {
+      "address": null,
+      "asked_at_ms": 1773571084000,
+      "ends_at_ms": 1773571384000,
+      "id": "cnr_00000000000000000000000000000267",
+      "name": "Travel planner",
+      "picture": null,
+      "returns_to": "agents.example"
+    }
+  ],
+  "seq": 1610
+}

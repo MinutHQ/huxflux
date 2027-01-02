@@ -1,0 +1,26 @@
+too-many-lines-threshold = 80
+too-many-arguments-threshold = 6
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+disallowed-methods = [
+  { path = "tokio::sync::mpsc::unbounded_channel", reason = "every queue needs a maximum size" },
+  { path = "std::sync::mpsc::channel", reason = "every queue needs a maximum size" },
+  { path = "std::thread::sleep", reason = "blocks a worker thread; use tokio::time::sleep" },
+  { path = "std::process::Command::new", reason = "blocks a worker thread; use tokio::process::Command" },
+  { path = "std::fs::read", reason = "blocks a worker thread; use tokio::fs" },
+  { path = "std::fs::read_to_string", reason = "blocks a worker thread; use tokio::fs" },
+  { path = "std::fs::write", reason = "blocks a worker thread; use tokio::fs" },
+  { path = "std::fs::read_dir", reason = "blocks a worker thread; use tokio::fs" },
+  { path = "std::fs::create_dir_all", reason = "blocks a worker thread; use tokio::fs" },
+  { path = "std::fs::remove_file", reason = "blocks a worker thread; use tokio::fs" },
+  { path = "std::fs::remove_dir_all", reason = "blocks a worker thread; use tokio::fs" },
+  { path = "std::fs::rename", reason = "blocks a worker thread; use tokio::fs" },
+  { path = "std::fs::copy", reason = "blocks a worker thread; use tokio::fs" },
+  { path = "std::fs::metadata", reason = "blocks a worker thread; use tokio::fs" },
+  { path = "std::fs::File::open", reason = "blocks a worker thread; use tokio::fs" },
+  { path = "std::fs::File::create", reason = "blocks a worker thread; use tokio::fs" },
+  { path = "std::process::exit", reason = "skips cleanup; return an error from main" },
+  { path = "std::env::var", reason = "configuration is read once by the CLI and passed down" },
+]

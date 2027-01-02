@@ -1,0 +1,68 @@
+{
+  "about": "Which `kind` a new manifest can have. A reader accepts every kind that isn't empty. `types` says which kind opens a file of a type.",
+  "making": {
+    "right": [
+      "markdown",
+      "html",
+      "image",
+      "video",
+      "model",
+      "pdf",
+      "table",
+      "file",
+      "com.acme.molecule",
+      "acme.a"
+    ],
+    "wrong": [
+      "",
+      "molecule",
+      "HTML",
+      ".",
+      "com.",
+      "com..acme",
+      "com.acme .a"
+    ]
+  },
+  "types": [
+    [
+      "text/html",
+      "html"
+    ],
+    [
+      "image/svg+xml",
+      "html"
+    ],
+    [
+      "image/png",
+      "image"
+    ],
+    [
+      "text/markdown",
+      "markdown"
+    ],
+    [
+      "application/pdf",
+      "pdf"
+    ],
+    [
+      "text/csv",
+      "table"
+    ],
+    [
+      "video/mp4",
+      "video"
+    ],
+    [
+      "model/gltf-binary",
+      "model"
+    ],
+    [
+      "audio/mpeg",
+      "file"
+    ],
+    [
+      "application/octet-stream",
+      "file"
+    ]
+  ]
+}

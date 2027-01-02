@@ -1,0 +1,201 @@
+{
+  "data": [
+    {
+      "at_ms": 1773568264000,
+      "content": {
+        "text": "You wrote: News about pull request #42 \"Move the account settings to their own page\" (settings/account): https://code.example/lantern/lantern-app/pull/42\n\nWrite `help` to see what I can do."
+      },
+      "ended_at_ms": null,
+      "id": "ent_000000000000000000000000000000a2",
+      "kind": "text",
+      "pinned_at_ms": null,
+      "position": 135,
+      "reactions": [],
+      "seq": 462,
+      "turn": "trn_000000000000000000000000000000a1"
+    },
+    {
+      "at_ms": 1773568264000,
+      "content": {
+        "about": "pull:pul_0000000000000000000000000000009f",
+        "approval": null,
+        "author": {
+          "kind": "huxflux"
+        },
+        "command": false,
+        "files": [],
+        "reply_to": null,
+        "tags": [],
+        "text": "News about pull request #42 \"Move the account settings to their own page\" (settings/account): https://code.example/lantern/lantern-app/pull/42\n- kim approved it: https://code.example/lantern/lantern-app/pull/42#kim\n  > Nice and small."
+      },
+      "ended_at_ms": null,
+      "id": "ent_000000000000000000000000000000a0",
+      "kind": "message",
+      "pinned_at_ms": null,
+      "position": 134,
+      "reactions": [],
+      "seq": 459,
+      "turn": "trn_000000000000000000000000000000a1"
+    },
+    {
+      "at_ms": 1773568264000,
+      "content": {
+        "text": "Three pull requests are open. Please look at them in this order:\n\n1. Account settings\n2. Map settings\n3. The old page"
+      },
+      "ended_at_ms": null,
+      "id": "ent_0000000000000000000000000000009e",
+      "kind": "text",
+      "pinned_at_ms": null,
+      "position": 133,
+      "reactions": [],
+      "seq": 451,
+      "turn": "trn_00000000000000000000000000000099"
+    },
+    {
+      "at_ms": 1773568264000,
+      "content": {
+        "content": [
+          {
+            "content": {
+              "text": "",
+              "type": "text"
+            },
+            "type": "content"
+          }
+        ],
+        "exitCode": 0,
+        "kind": "execute",
+        "rawInput": {
+          "command": "git checkout --quiet -b settings/map && git add . && git commit --quiet --message \"Move the map settings\""
+        },
+        "rawOutput": {
+          "exit_code": 0
+        },
+        "status": "completed",
+        "title": "git checkout --quiet -b settings/map && git add . && git commit --quiet --message \"Move the map settings\"",
+        "toolCallId": "call-5"
+      },
+      "ended_at_ms": 1773568264000,
+      "id": "ent_0000000000000000000000000000009d",
+      "kind": "tool_call",
+      "pinned_at_ms": null,
+      "position": 131,
+      "reactions": [],
+      "seq": 447,
+      "turn": "trn_00000000000000000000000000000099"
+    },
+    {
+      "at_ms": 1773568264000,
+      "content": {
+        "content": [
+          {
+            "newText": "fn map_settings() {}\n",
+            "oldText": null,
+            "path": "src/map_settings.rs",
+            "type": "diff"
+          }
+        ],
+        "kind": "edit",
+        "rawInput": {
+          "path": "src/map_settings.rs"
+        },
+        "status": "completed",
+        "title": "Edit src/map_settings.rs",
+        "toolCallId": "call-4"
+      },
+      "ended_at_ms": 1773568264000,
+      "id": "ent_0000000000000000000000000000009c",
+      "kind": "tool_call",
+      "pinned_at_ms": null,
+      "position": 129,
+      "reactions": [],
+      "seq": 445,
+      "turn": "trn_00000000000000000000000000000099"
+    },
+    {
+      "at_ms": 1773568264000,
+      "content": {
+        "content": [
+          {
+            "content": {
+              "text": "",
+              "type": "text"
+            },
+            "type": "content"
+          }
+        ],
+        "exitCode": 0,
+        "kind": "execute",
+        "rawInput": {
+          "command": "git checkout --quiet -b settings/account && git add . && git commit --quiet --message \"Move the account settings\""
+        },
+        "rawOutput": {
+          "exit_code": 0
+        },
+        "status": "completed",
+        "title": "git checkout --quiet -b settings/account && git add . && git commit --quiet --message \"Move the account settings\"",
+        "toolCallId": "call-2"
+      },
+      "ended_at_ms": 1773568264000,
+      "id": "ent_0000000000000000000000000000009b",
+      "kind": "tool_call",
+      "pinned_at_ms": null,
+      "position": 127,
+      "reactions": [],
+      "seq": 442,
+      "turn": "trn_00000000000000000000000000000099"
+    },
+    {
+      "at_ms": 1773568264000,
+      "content": {
+        "content": [
+          {
+            "newText": "fn account() {}\n",
+            "oldText": null,
+            "path": "src/account.rs",
+            "type": "diff"
+          }
+        ],
+        "kind": "edit",
+        "rawInput": {
+          "path": "src/account.rs"
+        },
+        "status": "completed",
+        "title": "Edit src/account.rs",
+        "toolCallId": "call-1"
+      },
+      "ended_at_ms": 1773568264000,
+      "id": "ent_0000000000000000000000000000009a",
+      "kind": "tool_call",
+      "pinned_at_ms": null,
+      "position": 125,
+      "reactions": [],
+      "seq": 440,
+      "turn": "trn_00000000000000000000000000000099"
+    },
+    {
+      "at_ms": 1773568264000,
+      "content": {
+        "about": null,
+        "approval": null,
+        "author": {
+          "kind": "user"
+        },
+        "command": false,
+        "files": [],
+        "reply_to": null,
+        "tags": [],
+        "text": "Split the settings page into three pull requests."
+      },
+      "ended_at_ms": null,
+      "id": "ent_00000000000000000000000000000098",
+      "kind": "message",
+      "pinned_at_ms": null,
+      "position": 124,
+      "reactions": [],
+      "seq": 436,
+      "turn": "trn_00000000000000000000000000000099"
+    }
+  ],
+  "seq": 1610
+}

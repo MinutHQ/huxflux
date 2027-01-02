@@ -1,0 +1,24 @@
+extends: existence
+message: "Remove '%s'."
+level: error
+scope: comment
+ignorecase: true
+tokens:
+  - simply
+  - basically
+  - essentially
+  - really
+  - 'note that'
+  - 'please note'
+  - 'it is important'
+  - 'in order to'
+  - 'make sure (?:that|to)'
+  - 'ensures? that'
+  - robust
+  - 'seamless(?:ly)?'
+  - comprehensive
+  - 'leverag(?:e|es|ing)'
+  - 'utili[sz](?:e|es|ing)'
+  - 'due to the fact'
+  - obviously
+  - 'of course'

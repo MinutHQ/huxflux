@@ -1,0 +1,34 @@
+{
+  "data": [
+    {
+      "answer": null,
+      "content": {
+        "fields": [
+          "choice"
+        ],
+        "kind": "form",
+        "message": "Which name do you like best?",
+        "schema": {
+          "properties": {
+            "choice": {
+              "enum": [
+                "Spoke",
+                "Tailwind Days",
+                "Two Wheels and a Very Long Road Home"
+              ],
+              "title": "Your choice",
+              "type": "string"
+            }
+          },
+          "required": [
+            "choice"
+          ],
+          "type": "object"
+        }
+      },
+      "id": "req_000000000000000000000000000001e6",
+      "turn": "trn_000000000000000000000000000001e5"
+    }
+  ],
+  "seq": 1610
+}

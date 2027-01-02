@@ -1,0 +1,139 @@
+{
+  "data": {
+    "all": {
+      "costs": [
+        {
+          "currency": "USD",
+          "micros": 1710000
+        }
+      ],
+      "tokens": {
+        "cache_read": 3312500,
+        "cache_written": 0,
+        "input": 0,
+        "output": 115500,
+        "total": 3428000
+      },
+      "turns": 46,
+      "turns_unknown": 34
+    },
+    "days": [
+      {
+        "date": "2026-03-02",
+        "harnesses": [
+          {
+            "account": "first",
+            "costs": [
+              {
+                "currency": "USD",
+                "micros": 520000
+              }
+            ],
+            "harness": "scripted",
+            "machine": "mch_00000000000000000000000000000002",
+            "tokens": {
+              "cache_read": 2369000,
+              "cache_written": 0,
+              "input": 0,
+              "output": 31000,
+              "total": 2400000
+            },
+            "turns": 1,
+            "turns_unknown": 0
+          }
+        ]
+      },
+      {
+        "date": "2026-03-12",
+        "harnesses": [
+          {
+            "account": "first",
+            "costs": [
+              {
+                "currency": "USD",
+                "micros": 380000
+              }
+            ],
+            "harness": "scripted",
+            "machine": "mch_00000000000000000000000000000002",
+            "tokens": {
+              "cache_read": 846000,
+              "cache_written": 0,
+              "input": 0,
+              "output": 14000,
+              "total": 860000
+            },
+            "turns": 1,
+            "turns_unknown": 0
+          }
+        ]
+      },
+      {
+        "date": "2026-03-15",
+        "harnesses": [
+          {
+            "account": "first",
+            "costs": [],
+            "harness": "other",
+            "machine": "mch_00000000000000000000000000000002",
+            "tokens": null,
+            "turns": 1,
+            "turns_unknown": 1
+          },
+          {
+            "account": "first",
+            "costs": [
+              {
+                "currency": "USD",
+                "micros": 810000
+              }
+            ],
+            "harness": "scripted",
+            "machine": "mch_00000000000000000000000000000002",
+            "tokens": {
+              "cache_read": 97500,
+              "cache_written": 0,
+              "input": 0,
+              "output": 70500,
+              "total": 168000
+            },
+            "turns": 43,
+            "turns_unknown": 33
+          }
+        ]
+      }
+    ],
+    "harnesses": [
+      {
+        "account": "first",
+        "costs": [],
+        "harness": "other",
+        "machine": "mch_00000000000000000000000000000002",
+        "tokens": null,
+        "turns": 1,
+        "turns_unknown": 1
+      },
+      {
+        "account": "first",
+        "costs": [
+          {
+            "currency": "USD",
+            "micros": 1710000
+          }
+        ],
+        "harness": "scripted",
+        "machine": "mch_00000000000000000000000000000002",
+        "tokens": {
+          "cache_read": 3312500,
+          "cache_written": 0,
+          "input": 0,
+          "output": 115500,
+          "total": 3428000
+        },
+        "turns": 45,
+        "turns_unknown": 33
+      }
+    ]
+  },
+  "seq": 1610
+}

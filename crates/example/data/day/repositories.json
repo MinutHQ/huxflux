@@ -1,0 +1,29 @@
+{
+  "data": [
+    {
+      "base": null,
+      "folders": [
+        {
+          "folder": "/example/repositories/lantern-app",
+          "machine": "mch_00000000000000000000000000000002"
+        }
+      ],
+      "id": "rep_00000000000000000000000000000003",
+      "name": "lantern-app",
+      "url": "https://code.example/lantern/lantern-app"
+    },
+    {
+      "base": null,
+      "folders": [
+        {
+          "folder": "/example/repositories/lantern-server",
+          "machine": "mch_00000000000000000000000000000002"
+        }
+      ],
+      "id": "rep_00000000000000000000000000000004",
+      "name": "lantern-server",
+      "url": "https://code.example/lantern/lantern-server"
+    }
+  ],
+  "seq": 412
+}

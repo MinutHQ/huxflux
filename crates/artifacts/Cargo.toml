@@ -1,0 +1,48 @@
+[package]
+name = "huxflux-artifacts"
+description = "What agents make for people to look at: its versions, comments and safe viewing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+autotests = false
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+axum.workspace = true
+base64.workspace = true
+huxflux-access.workspace = true
+huxflux-agents.workspace = true
+huxflux-commonartifacts.workspace = true
+huxflux-documents.workspace = true
+huxflux-files.workspace = true
+huxflux-kernel.workspace = true
+huxflux-machines.workspace = true
+huxflux-policy.workspace = true
+huxflux-protocol.workspace = true
+huxflux-store.workspace = true
+huxflux-tools.workspace = true
+huxflux-web.workspace = true
+jiff.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+utoipa.workspace = true
+utoipa-axum.workspace = true
+
+[dev-dependencies]
+huxflux-profiles.workspace = true
+huxflux-sandboxes.workspace = true
+huxflux-testkit.workspace = true
+huxflux-workspaces.workspace = true
+reqwest.workspace = true
+tokio = { workspace = true, features = ["net"] }

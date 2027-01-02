@@ -1,0 +1,48 @@
+[package]
+name = "huxflux-relay"
+description = "Connects apps with hubs that have no public address, and can read nothing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+autotests = false
+
+[[bin]]
+name = "huxflux-relay"
+path = "src/main.rs"
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+anyhow.workspace = true
+aws-lc-rs.workspace = true
+axum = { workspace = true, features = ["form"] }
+base64.workspace = true
+clap.workspace = true
+futures-util.workspace = true
+huxflux-kernel.workspace = true
+reqwest.workspace = true
+rusqlite.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["io-util", "net", "rt-multi-thread", "signal"] }
+tokio-util.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+huxflux-tunnel.workspace = true
+huxflux-testkit.workspace = true
+rcgen.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["process", "test-util"] }
+tokio-rustls.workspace = true
+tokio-tungstenite.workspace = true

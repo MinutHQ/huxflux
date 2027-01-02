@@ -1,0 +1,10 @@
+{
+  "about": "What `access.agents` is at first, for a person who may do what `can` says. `pushed` is whether the system that asks pushed the artifact for this person.",
+  "examples": [
+    { "can": ["read", "use", "comment", "write"], "pushed": true, "agents": ["read", "write"] },
+    { "can": ["read", "use", "comment", "write"], "pushed": false, "agents": [] },
+    { "can": ["read", "comment"], "pushed": true, "agents": ["read"] },
+    { "can": ["read"], "pushed": false, "agents": [] },
+    { "can": [], "pushed": true, "agents": [] }
+  ]
+}

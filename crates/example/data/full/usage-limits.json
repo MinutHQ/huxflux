@@ -1,0 +1,91 @@
+{
+  "data": [
+    {
+      "account": "first",
+      "harness": "other",
+      "machine": "mch_00000000000000000000000000000002",
+      "pools": [
+        {
+          "description": null,
+          "id": "plan",
+          "label": null,
+          "meters": [
+            {
+              "id": "five_hour",
+              "label": "5 hour limit",
+              "limit": null,
+              "remaining": null,
+              "resets_at_ms": 1773581884000,
+              "status": "exceeded",
+              "unit": null,
+              "used": null,
+              "used_percent": 100.0,
+              "window": "PT5H"
+            },
+            {
+              "id": "seven_day",
+              "label": "Weekly limit",
+              "limit": null,
+              "remaining": null,
+              "resets_at_ms": 1773931084000,
+              "status": "ok",
+              "unit": null,
+              "used": null,
+              "used_percent": 62.0,
+              "window": "P7D"
+            }
+          ],
+          "state": null,
+          "url": null
+        }
+      ],
+      "reached": true,
+      "reached_until_ms": 1773581884000,
+      "reported_at_ms": 1773570064000
+    },
+    {
+      "account": "first",
+      "harness": "scripted",
+      "machine": "mch_00000000000000000000000000000002",
+      "pools": [
+        {
+          "description": null,
+          "id": "plan",
+          "label": null,
+          "meters": [
+            {
+              "id": "five_hour",
+              "label": "5 hour limit",
+              "limit": null,
+              "remaining": null,
+              "resets_at_ms": 1773578284000,
+              "status": "ok",
+              "unit": null,
+              "used": null,
+              "used_percent": 34.0,
+              "window": "PT5H"
+            },
+            {
+              "id": "seven_day",
+              "label": "Weekly limit",
+              "limit": null,
+              "remaining": null,
+              "resets_at_ms": 1773844684000,
+              "status": "ok",
+              "unit": null,
+              "used": null,
+              "used_percent": 58.0,
+              "window": "P7D"
+            }
+          ],
+          "state": null,
+          "url": null
+        }
+      ],
+      "reached": false,
+      "reached_until_ms": null,
+      "reported_at_ms": 1773568264000
+    }
+  ],
+  "seq": 1610
+}

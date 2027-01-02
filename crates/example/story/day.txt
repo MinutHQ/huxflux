@@ -1,0 +1,96 @@
+# What the user does in the example. Each line is a step, and one that starts with spaces belongs to the line before.
+# `minutes` moves the clock, `chat` starts an agent, and `save…` keeps answers of the API as example data.
+
+save-lists empty
+
+post /v1/naming {"by": "off"}
+repository lantern-app
+repository lantern-server
+
+# Two archived chats from earlier, so the last 24 hours, 7 days and 30 days have different sums.
+chat icon lantern-app A new icon | Draw a new icon for the app, with a lantern.
+minutes 14400
+post /v1/agents/{icon}/archive {}
+chat names lantern-app Names of mountains | Show the names of mountains on the map.
+minutes 4320
+post /v1/agents/{names}/archive {}
+
+# The morning: three chats that have ended.
+upload map.png
+chat dark lantern-app Dark mode | Add a dark mode to the settings page. Follow the system by default.
+minutes 4
+say dark Can the map get darker at night too?
+minutes 3
+send dark Like this picture, please. | map.png
+minutes 6
+find darker /v1/agents/{dark}/transcript /content/text Done. The map now gets darker together with the rest of the app.
+put /v1/agents/{dark}/transcript/{darker}/reactions {"emoji": ["👍"]}
+post /v1/agents/{dark}/transcript/{darker}/pin {}
+say dark Which colors did you choose, and why?
+minutes 2
+find picture /v1/agents/{dark}/transcript /content/text This is how it looks now. The night is a dark blue, as in your picture.
+post /v1/agents/{dark}/messages {"text": "Looks good. Push it and open a pull request.",
+  "reply_to": {"entry": "{picture}", "part": "a dark blue"}}
+pull lantern-app {"number": 41, "title": "Add a dark mode", "line": "huxflux/dark-mode", "state": "open",
+  "checks": {"build": "passed", "test": "pending"}, "reasons": ["checks_pending"], "mergeable": "no"}
+post pull-dark=/v1/pulls/link {"agent": "{dark}", "url": "https://code.example/lantern/lantern-app/pull/41"}
+minutes 11
+chat crash lantern-app Crash when the battery is low | The app crashes when the battery is below 5 %. Find out why.
+minutes 7
+chat numbers - Weekly numbers | Summarise last week's numbers in a table.
+minutes 1
+read numbers
+save-lists morning
+save-chat morning/chats/dark-mode {dark}
+save-chat morning/chats/failed {crash}
+save-chat morning/chats/no-repository {numbers}
+
+# The day, which is recorded.
+minutes 90
+record
+show dark
+pull lantern-app {"number": 41, "title": "Add a dark mode", "line": "huxflux/dark-mode", "state": "open",
+  "checks": {"build": "passed", "test": "failed"}, "reasons": ["checks_failing"], "mergeable": "no"}
+refresh pull-dark
+minutes 3
+pull lantern-app {"number": 41, "title": "Add a dark mode", "line": "huxflux/dark-mode", "state": "merged",
+  "checks": {"build": "passed", "test": "passed"}}
+refresh pull-dark
+find fixed /v1/agents/{dark}/transcript /content/text All tests pass now. A test still expected the earlier color.
+put /v1/agents/{dark}/transcript/{fixed}/reactions {"emoji": ["🎉"]}
+say crash Try again, it also happens on the tablet.
+minutes 2
+chat languages lantern-app Translate the app | Translate the welcome screen to Japanese and Arabic.
+minutes 1
+answer languages {"answer": {"content": {"choice": "Formal"}}}
+chat clean lantern-server Delete old accounts | Delete accounts that nobody has used for two years.
+minutes 3
+answer clean {"answer": {"choice": "yes"}}
+
+post maps=/v1/projects {"name": "Offline maps", "workers": 3, "tokens": 2000000,
+  "goal": "People can use maps without a connection.",
+  "leader": {"is": "new", "harness": "scripted", "machine": "{machine}", "repository": "{lantern-app}"}}
+find leader /v1/agents /name Offline maps
+minutes 2
+signal go-tiles
+find tiles /v1/agents /name Save map tiles on the phone
+minutes 6
+signal go-sync
+minutes 1
+signal go-screen
+minutes 9
+save-project day/project {maps}
+
+chat notes lantern-app Release notes | Write the release notes for version 2.4.
+signal notes-1
+seconds 2
+signal notes-2
+seconds 2
+signal notes-3
+save-lists day
+save-chat day/chats/dark-mode {dark}
+save-chat day/chats/being-written {notes}
+save-chat day/chats/leader {leader}
+save-chat day/chats/worker {tiles}
+end-record
+signal notes-4

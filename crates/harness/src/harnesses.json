@@ -1,0 +1,392 @@
+[
+  {
+    "name": "claude",
+    "title": "Claude",
+    "skills": ".claude/skills",
+    "install": "curl -fsSL https://claude.ai/install.sh | bash",
+    "sign_in": "claude auth login",
+    "accounts": {
+      "environment": {
+        "CLAUDE_CONFIG_DIR": "{home}/.claude",
+        "CLAUDE_SECURESTORAGE_CONFIG_DIR": "{login}/.claude"
+      },
+      "sign_out": "claude auth logout"
+    },
+    "shared_login": {
+      "at": {
+        "variable": "CLAUDE_SECURESTORAGE_CONFIG_DIR"
+      },
+      "closed": [
+        "plugins"
+      ]
+    },
+    "keychain": {
+      "entries": [
+        "Claude Code-credentials{folder}",
+        "Claude Code-credentials{folder}-overflow-a",
+        "Claude Code-credentials{folder}-overflow-b",
+        "Claude Code{folder}"
+      ],
+      "folder": "CLAUDE_SECURESTORAGE_CONFIG_DIR"
+    },
+    "uses": {
+      "program": "claude",
+      "variable": "CLAUDE_CODE_EXECUTABLE"
+    },
+    "program": "npx",
+    "arguments": [
+      "--yes",
+      "@agentclientprotocol/claude-agent-acp@0.120.1"
+    ],
+    "environment": {
+      "npm_config_omit": "optional"
+    },
+    "questions": {
+      "small_models": [
+        "haiku"
+      ],
+      "session": {
+        "systemPrompt": "Answer in one line.",
+        "claudeCode": {
+          "options": {
+            "tools": [],
+            "strictMcpConfig": true,
+            "persistSession": false
+          }
+        }
+      }
+    },
+    "needs": {
+      "folders": {
+        ".claude": {
+          "changes": [
+            ".credentials.json",
+            ".last-cleanup",
+            "policy-limits.json",
+            "remote-settings.json"
+          ],
+          "private": [
+            "projects/",
+            "sessions/",
+            "todos/",
+            "tasks/",
+            "teams/",
+            "plans/",
+            "history.jsonl",
+            "file-history/",
+            "shell-snapshots/",
+            "session-env/",
+            "paste-cache/",
+            "image-cache/",
+            "uploads/",
+            "backups/",
+            "cache/",
+            "debug/",
+            "telemetry/",
+            "statsig/",
+            "stats-cache.json"
+          ],
+          "protect": [
+            "settings.json",
+            "settings.local.json",
+            "CLAUDE.md",
+            "hooks/",
+            "commands/",
+            "agents/",
+            "skills/",
+            "plugins/",
+            "rules/",
+            "output-styles/",
+            "workflows/",
+            "themes/",
+            "local/",
+            "keybindings.json"
+          ]
+        }
+      },
+      "temporary": ["CLAUDE_CODE_TMPDIR"],
+      "hosts": [
+        "api.anthropic.com",
+        "claude.ai",
+        "claude.com",
+        "platform.claude.com"
+      ],
+      "apart": {
+        "environment": {
+          "CLAUDE_CONFIG_DIR": "{own}/.claude",
+          "CLAUDE_SECURESTORAGE_CONFIG_DIR": "{user}/.claude"
+        },
+        "moved": [
+          ".claude"
+        ],
+        "login": [
+          ".claude/.credentials.json*",
+          ".claude/.oauth_refresh.lock*",
+          ".claude/.storage-write.lock"
+        ]
+      }
+    }
+  },
+  {
+    "name": "codex",
+    "title": "Codex",
+    "install": "npm install -g @openai/codex",
+    "sign_in": "codex login",
+    "accounts": {
+      "environment": {
+        "CODEX_HOME": "{home}/.codex"
+      },
+      "login": [
+        ".codex/auth.json"
+      ],
+      "sign_out": "codex logout"
+    },
+    "shared_login": {
+      "at": {
+        "link": ".codex/auth.json"
+      }
+    },
+    "uses": {
+      "program": "codex",
+      "variable": "CODEX_PATH"
+    },
+    "program": "npx",
+    "arguments": [
+      "--yes",
+      "@agentclientprotocol/codex-acp@2.18.0"
+    ],
+    "environment": {
+      "npm_config_omit": "optional"
+    },
+    "questions": {
+      "small_models": [
+        "mini"
+      ]
+    },
+    "needs": {
+      "folders": {
+        ".codex": {
+          "changes": [
+            "auth.json",
+            ".tmp/",
+            "tmp/",
+            "state_*",
+            "logs_*",
+            "models_cache.json",
+            "version.json",
+            "installation_id"
+          ],
+          "private": [
+            "sessions/",
+            "archived_sessions/",
+            "session_index.jsonl",
+            "history.jsonl",
+            "log/",
+            "shell_snapshots/",
+            "memories/"
+          ],
+          "protect": [
+            "config.toml",
+            "hooks.json",
+            "AGENTS.md",
+            "AGENTS.override.md",
+            "rules/",
+            "skills/",
+            "prompts/",
+            "plugins/",
+            "agents/",
+            "packages/"
+          ]
+        }
+      },
+      "hosts": [
+        "chatgpt.com",
+        "auth.openai.com",
+        "api.openai.com"
+      ],
+      "closed_login": "a login that its settings keep in the Keychain"
+    }
+  },
+  {
+    "name": "pi",
+    "title": "Pi",
+    "install": "npm install -g --ignore-scripts @earendil-works/pi-coding-agent",
+    "sign_in": "pi",
+    "accounts": {
+      "environment": {
+        "PI_CODING_AGENT_DIR": "{home}/.pi/agent"
+      },
+      "login": [
+        ".pi/agent/auth.json"
+      ]
+    },
+    "uses": {
+      "program": "pi",
+      "variable": "PI_ACP_PI_COMMAND"
+    },
+    "program": "npx",
+    "arguments": [
+      "--yes",
+      "pi-acp@0.0.36"
+    ],
+    "environment": {
+      "npm_config_omit": "optional"
+    },
+    "needs": {
+      "folders": {
+        ".pi/agent": {
+          "changes": [
+            "auth.json",
+            "auth.json.lock/"
+          ],
+          "private": [
+            "sessions/"
+          ],
+          "protect": [
+            "settings.json",
+            "models.json",
+            "AGENTS.md",
+            "SYSTEM.md",
+            "APPEND_SYSTEM.md",
+            "keybindings.json",
+            "extensions/",
+            "skills/",
+            "prompts/",
+            "themes/",
+            "bin/",
+            "npm/",
+            "git/"
+          ]
+        }
+      },
+      "hosts": [
+        "api.anthropic.com",
+        "platform.claude.com",
+        "claude.ai",
+        "api.openai.com",
+        "auth.openai.com",
+        "chatgpt.com",
+        "generativelanguage.googleapis.com",
+        "openrouter.ai",
+        "api.githubcopilot.com",
+        "*.githubcopilot.com"
+      ],
+      "apart": {
+        "environment": {
+          "PI_CODING_AGENT_SESSION_DIR": "{own}/sessions"
+        },
+        "kept": [
+          ".pi/pi-acp"
+        ],
+        "closed": [
+          ".pi/agent/pi-debug.log",
+          ".pi/agent/crashes.json"
+        ]
+      }
+    }
+  },
+  {
+    "name": "antigravity",
+    "title": "Antigravity",
+    "sign_in": "agy",
+    "program": "agy",
+    "arguments": [
+      "acp"
+    ],
+    "questions": {
+      "small_models": [
+        "flash-lite",
+        "flash"
+      ]
+    }
+  },
+  {
+    "name": "gemini",
+    "title": "Gemini",
+    "install": "npm install -g @google/gemini-cli",
+    "sign_in": "gemini",
+    "accounts": {
+      "environment": {
+        "GEMINI_CLI_HOME": "{home}",
+        "GEMINI_FORCE_ENCRYPTED_FILE_STORAGE": "true",
+        "GEMINI_FORCE_FILE_STORAGE": "true"
+      },
+      "login": [
+        ".gemini/gemini-credentials.json"
+      ],
+      "not_shared": [
+        ".gemini/.env"
+      ]
+    },
+    "shared_login": {
+      "at": {
+        "link": ".gemini/gemini-credentials.json"
+      },
+      "environment": {
+        "GEMINI_FORCE_ENCRYPTED_FILE_STORAGE": "true",
+        "GEMINI_FORCE_FILE_STORAGE": "true"
+      }
+    },
+    "program": "gemini",
+    "arguments": [
+      "--acp"
+    ],
+    "answer_tokens": "thoughts_apart",
+    "questions": {
+      "small_models": [
+        "flash-lite",
+        "flash"
+      ]
+    },
+    "needs": {
+      "folders": {
+        ".gemini": {
+          "changes": [
+            "oauth_creds.json",
+            "google_accounts.json",
+            "installation_id",
+            "gemini-credentials.json"
+          ],
+          "private": [
+            "tmp/",
+            "history/",
+            "projects.json"
+          ],
+          "protect": [
+            "settings.json",
+            "trustedFolders.json",
+            ".env",
+            "GEMINI.md",
+            "commands/",
+            "extensions/",
+            "skills/",
+            "agents/",
+            "policies/",
+            "hooks/"
+          ]
+        }
+      },
+      "hosts": [
+        "cloudcode-pa.googleapis.com",
+        "generativelanguage.googleapis.com",
+        "oauth2.googleapis.com",
+        "www.googleapis.com",
+        "accounts.google.com"
+      ],
+      "apart": {
+        "environment": {
+          "SANDBOX": "sandbox-exec",
+          "GEMINI_CLI_TRUSTED_FOLDERS_PATH": "{user}/.gemini/trustedFolders.json"
+        },
+        "kept": [
+          ".cache/.gemini"
+        ],
+        "closed": [
+          ".gemini/antigravity",
+          ".gemini/antigravity-cli"
+        ]
+      },
+      "closed_login": "an API key that it saved in the Keychain"
+    }
+  }
+]

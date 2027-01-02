@@ -1,0 +1,49 @@
+<!doctype html>
+<title>saving</title>
+<body>
+<script>
+const out = { news: [] }
+const waiting = new Map()
+let count = 0
+const call = (method, params) => new Promise((resolve) => {
+  waiting.set(++count, resolve)
+  parent.postMessage({ jsonrpc: "2.0", id: count, method: `artifacts/${method}`, params }, "*")
+  setTimeout(() => resolve("no answer"), 8000)
+})
+addEventListener("message", ({ source, data }) => {
+  if (source !== parent || data?.jsonrpc !== "2.0") return
+  if (!waiting.has(data.id)) return void out.news.push(data)
+  const { result, error } = data
+  waiting.get(data.id)(result ?? error.data?.code ?? error.code)
+})
+const load = async (name, url) => {
+  try { out[name] = `got ${(await fetch(url)).status}` } catch (error) { out[name] = error.name }
+}
+const votes = { collection: "votes" }
+const encoded = btoa(JSON.stringify({ do: "add", ...votes, key: "x", value: "stolen" })).replaceAll("=", "")
+
+async function everything() {
+  // What the app alone may decide or hear.
+  await load("guessed", new URL(`../ask/${"0".repeat(32)}/${encoded}`, location.href))
+  parent.postMessage({ do: "ask" }, "*")
+  parent.postMessage({ result: true }, "*")
+  parent.postMessage({ jsonrpc: "2.0", id: 0, result: true }, "*")
+  out.early = await call("data/list", votes)
+  out.start = await call("start", { versions: [1] })
+  out.list = await call("data/list", votes)
+  out.follow = await call("data/follow", votes)
+  out.other = await call("data/list", { collection: "other" })
+  out.claimed = await call("data/add", { ...votes, key: "0", value: undefined, agreed: true })
+  // Not only letters that fit into an address.
+  out.added = await call("data/add", { ...votes, key: "1", value: { text: "\u{1f33b} å + / ?" } })
+  out.large = await call("data/add", { ...votes, key: "2", value: "x".repeat(200_000) })
+  out.flood = await Promise.all(Array.from({ length: 80 }, () => call("data/list", votes)))
+  out.flood = [...new Set(out.flood.map((one) => (typeof one === "string" ? one : "ok")))].sort()
+  for (let tries = 0; out.added.id && out.news.length === 0 && tries < 50; tries++) {
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  await load("outside", "https://example.com/")
+  console.log(`found ${JSON.stringify(out)}`)
+}
+everything()
+</script>

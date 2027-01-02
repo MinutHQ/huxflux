@@ -1,0 +1,34 @@
+[package]
+name = "huxflux-policy"
+description = "What agents may do: levels, grants from conversation and questions to the user"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+autotests = false
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+axum.workspace = true
+huxflux-kernel.workspace = true
+huxflux-store.workspace = true
+huxflux-web.workspace = true
+jiff.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+utoipa.workspace = true
+utoipa-axum.workspace = true
+
+[dev-dependencies]
+fastrand.workspace = true
+huxflux-protocol.workspace = true
+tempfile.workspace = true
+tokio.workspace = true

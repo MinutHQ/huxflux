@@ -1,0 +1,29 @@
+[package]
+name = "huxflux-blackbox"
+description = "What is saved on a computer when a part of Huxflux ends unexpectedly"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+autotests = false
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+gethostname = "1"
+huxflux-kernel.workspace = true
+huxflux-protocol.workspace = true
+jiff.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

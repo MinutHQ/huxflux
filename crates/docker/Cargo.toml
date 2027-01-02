@@ -1,0 +1,27 @@
+[package]
+name = "huxflux-docker"
+description = "Sandboxes as containers, made with Docker"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+autotests = false
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+huxflux-kernel.workspace = true
+huxflux-sandboxes.workspace = true
+tokio = { workspace = true, features = ["fs", "process"] }
+tracing.workspace = true
+
+[dev-dependencies]
+huxflux-protocol.workspace = true
+tempfile.workspace = true

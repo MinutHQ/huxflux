@@ -1,0 +1,230 @@
+== Draw a new icon for the app
+write icon.svg <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><circle cx="4" cy="4" r="3" /></svg>\n
+used 96000 200000 0.52
+tokens 2400000 31000
+tell The new icon is a lantern in a circle, so it is easy to see when it is small.
+== Show the names of mountains on the map
+write src/names.rs pub const SMALLEST_ZOOM: u8 = 11;\n
+used 71000 200000 0.38
+tokens 860000 14000
+tell The map shows the names of mountains from zoom 11 on.
+== Add a dark mode to the settings page.
+think The colors are all in one file, so the change can stay small.
+plan > Find where the colors are; Add the dark ones; Add the setting
+open styles/colors.css
+plan x Find where the colors are; > Add the dark ones; Add the setting
+write styles/colors.css :root {\n  --background: #ffffff;\n  --text: #1c1917;\n}\n\n.dark {\n  --background: #1c1917;\n  --text: #fafaf9;\n}\n
+plan x Find where the colors are; x Add the dark ones; > Add the setting
+write src/theme.rs pub enum Theme {\n    System,\n    Light,\n    Dark,\n}\n
+run git status --short
+plan x Find where the colors are; x Add the dark ones; x Add the setting
+used 24000 200000 0.12
+tokens 24000 6000
+tell The settings page has a dark mode now.\n\n- It follows the system by default.\n- The colors are in `styles/colors.css`.\n- People can choose **System**, **Light** or **Dark**.
+== Can the map get darker at night too?
+think The tiles are pictures, so a filter is the simplest way.
+open src/map.rs
+run grep -n "night" src/map.rs
+tell There is no night mode for the map yet, so I add one.
+write src/night.rs /// Makes map tiles darker.\npub fn night(color: u8) -> u8 {\n    color / 3\n}\n
+run ls src
+used 41000 200000 0.21
+tokens 17000 4250
+tell Done. The map now gets darker together with the rest of the app.
+== Like this picture, please.
+think The sky in the picture is blue and not black.
+use react {"emoji": "👀"}
+write src/night.rs /// Makes map tiles darker, and a little blue.\npub fn night(color: u8) -> u8 {\n    color / 3 + 12\n}\n
+picture {story}/map.png
+used 58000 200000 0.3
+tokens 17000 4250
+tell This is how it looks now. The night is a dark blue, as in your picture.
+== Which colors did you choose, and why?
+used 61000 200000 0.32
+tokens 3000 750
+tell ## Colors\n\n| Name | Light | Dark |\n|---|---|---|\n| Background | `#ffffff` | `#1c1917` |\n| Text | `#1c1917` | `#fafaf9` |\n\nThe contrast is 16:1 in both, and [the guidelines](https://guidelines.example/contrast) ask for 4.5:1.\n\n```css\n.dark {\n  --background: #1c1917;\n  --text: #fafaf9;\n}\n```
+== Looks good. Push it and open a pull request.
+run git add . && git commit --quiet --message "Add a dark mode" && git log --oneline
+used 64000 200000 0.34
+tokens 3000 750
+tell The pull request is open: https://code.example/lantern/lantern-app/pull/41
+== News about pull request #41
+think Pull request 41 has a failed check called test.
+run echo "test night ... FAILED: expected 97, got 85" && exit 1
+write src/night.rs /// Makes map tiles darker, and a little blue.\npub fn night(color: u8) -> u8 {\n    let night = color / 3;\n    night.saturating_add(12)\n}\n
+run echo "3 tests passed"
+compact completed 17000 200000 0.4
+run git add . && git commit --quiet --message "Fix the color at night"
+used 21000 200000 0.41
+tokens 18000 4500
+tell All tests pass now. A test still expected the earlier color.
+== The app crashes when the battery is below 5 %. Find out why.
+open src/main.rs
+run grep -rn "battery" src
+say I look for the code that reads the battery.
+fail The model is overloaded. Try again later.
+== Try again, it also happens on the tablet.
+open src/sync.rs
+tell The app stops its sync when the battery is low, but never checks whether one is running. I have a fix, and would like to show it to you first.
+== Summarise last week's numbers in a table.
+tell | Day | New hikes | Photos |\n|---|---:|---:|\n| Monday | 1,204 | 8,911 |\n| Tuesday | 1,187 | 9,023 |\n| Wednesday | 1,342 | 9,540 |\n| Thursday | 1,298 | 9,377 |\n| Friday | 1,811 | 14,206 |\n\nFriday was the best day, by a third.
+== Translate the welcome screen to Japanese and Arabic.
+think Japanese has different levels of politeness.
+choose How should the app speak to people in Japanese?; Formal; Friendly; As in the English text
+write src/welcome.txt ようこそ。今日はどこへ歩きますか。\nأهلًا بك! إلى أين تمشي اليوم؟\n
+tell Both are done:\n\n> ようこそ。今日はどこへ歩きますか。\n\n> أهلًا بك! إلى أين تمشي اليوم؟
+== Delete accounts that nobody has used for two years.
+run echo "214 accounts"
+ask Delete 214 accounts from the test database
+tell All 214 accounts are deleted from the test database.
+== People can use maps without a connection.
+think This needs three parts: saving tiles, keeping them up to date, and a screen for it.
+use save_task {"title": "Save map tiles on the phone", "text": "Keep the tiles of a region in a file."}
+use save_task {"title": "Update saved maps at night", "text": "Only with Wi-Fi and while charging."}
+use save_task {"title": "Screen for saved maps", "text": "List them with their size, and let people delete them.", "after": [1]}
+use start_worker {"task": 1}
+use start_worker {"task": 2}
+tell Two workers have started. The screen waits until the tiles can be saved.
+== Save map tiles on the phone
+until {folder}/go-tiles
+open src/map.rs
+write src/tiles.rs /// Saves the tiles of a region.\npub fn save(region: &str) {\n    println!("{region}");\n}\n
+run git add . && git commit --quiet --message "Save map tiles"
+used 31000 200000 0.2
+tokens 31000 22000
+use save_task {"state": "finished", "comment": "Tiles are saved as one file for each region."}
+tell Map tiles can be saved now.
+== Update saved maps at night
+until {folder}/go-sync
+open src/sync.rs
+use save_task {"state": "blocked", "comment": "Which servers may the app use at night?"}
+tell I need to know which servers the app may use at night.
+== Write the release notes for version 2.4.
+think Version 2.4 has the dark mode and the saved maps.
+tell ## Version 2.4\n\n
+until {folder}/notes-1
+tell **Dark mode.** The app now follows your system, 
+until {folder}/notes-2
+tell and the map gets darker at night.\n\n
+until {folder}/notes-3
+tell **Saved maps.** Take a region with you
+until {folder}/notes-4
+tell , and use it without a connection.
+== Split the settings page into three pull requests.
+write src/account.rs fn account() {}\n
+run git checkout --quiet -b settings/account && git add . && git commit --quiet --message "Move the account settings"
+until {folder}/settings-1
+write src/map_settings.rs fn map_settings() {}\n
+run git checkout --quiet -b settings/map && git add . && git commit --quiet --message "Move the map settings"
+until {folder}/settings-2
+quota 34 58 2h 76h
+tell Three pull requests are open. Please look at them in this order:\n\n1. Account settings\n2. Map settings\n3. The old page
+== Read Kim's pull request about distances, before I review it.
+think Kim asks for a review, so I only read and change nothing.
+tell Kim's change is small and has tests. One thing to ask: should people see miles or kilometres at first?
+== Go through all files and clean up the old sync code.
+tell I go through the files one by one.
+repeat 70
+think File {n} of 70 still uses the old way.
+open src/sync.rs
+run echo "{n} of 70"
+tell File {n} is done. It had {n} old calls, and now has none.
+again
+tell All 70 files use the new sync now.
+== Publish the server to our test machine.
+tell I need a key for that.
+use ask_for_secret {"what": "Deploy key", "why": "To publish the server to the test machine.", "hosts": ["deploy.lantern.example"]}
+tell I go on as soon as I have the key.
+== Test the offline maps on all phones.
+think There are four phones, and each one takes a while.
+open tests/offline_maps.rs
+run echo "4 phones found"
+until {folder}/goes-on
+repeat 100
+open tests/offline_maps.rs
+pause 2500
+run echo "Test {n} on the small phone"
+pause 9000
+run echo "Test {n} on the large phone"
+pause 9000
+write tests/results-{n}.md Test {n} passed on both phones.\n
+pause 5000
+again
+tell The offline maps work on all phones.
+== Bring the guide for the server up to date.
+open docs/guide.md
+write docs/guide.md # Guide\n
+until {folder}/goes-on
+repeat 100
+run grep -rn "port" docs
+pause 4000
+write docs/chapter-{n}.md # Chapter {n}\n\nHow to start the server.\n
+pause 11000
+again
+tell The guide is up to date.
+== Show tomorrow's weather for each hike.
+tell The weather service wants a key.
+use ask_for_secret {"what": "Weather key", "why": "To ask the weather service for each place.", "hosts": ["api.weather.example"], "variable": "WEATHER_KEY"}
+tell I go on as soon as I have the key.
+== The user gave you what you asked for (Weather key).
+tell Thank you. I can ask the weather service now, and never see the key itself.
+== The user gave you what you asked for (Deploy key).
+tell Thank you. The server can be published now.
+== Compare all translations with the English text.
+open src/main.rs
+quota 100 62 3h 100h
+limit in 3h
+== Delete the demo data, we don't need it any more.
+run echo "12 demo hikes"
+ask Delete the demo data: rm -r data/demo
+tell The demo data is gone.
+== Find a name for our app for cyclists.
+choose Which name do you like best?; Spoke; Tailwind Days; Two Wheels and a Very Long Road Home
+tell Good choice.
+== Plan what we need for the spring version.
+use start_project {"name": "Spring version", "goal": "Hikes that show where flowers bloom.", "workers": 4, "tokens": 3000000}
+tell I suggest a project with four workers. It starts once you agree.
+== Update the database to the new version.
+run echo "Could not reach db.lantern.example" && exit 1
+fail The database can't be reached.
+== People can import photos from their camera.
+use save_task {"title": "Read photos from a camera", "text": "Over a cable first."}
+use start_worker {"task": 4}
+tell I wait for your permission to start a worker.
+== Search answers within a tenth of a second.
+used 31000 200000 0.2
+tokens 31000 22000
+use save_task {"title": "Measure the search", "text": "With ten thousand hikes."}
+tell The plan is ready.
+== All buttons can be read aloud.
+use save_task {"title": "Names for all buttons", "text": "Each button needs a name that can be read aloud."}
+use start_worker {"task": 6}
+tell One worker is enough for this.
+== Names for all buttons
+write src/names.rs fn names() {}\n
+run git add . && git commit --quiet --message "Name all buttons"
+tokens 12000 3000
+use save_task {"state": "finished", "comment": "All 34 buttons have a name."}
+tell All buttons have names.
+== Choose a new map provider
+use save_task {"state": "blocked", "comment": "Two offers cost the same. Which one should we take?"}
+tell I can't decide that for you.
+== Look at the crash reports of last week
+open src/main.rs
+tell I found nothing yet.
+== News about your project
+tell The server has to be chosen by you: may the app use `tiles.lantern.example` at night?
+== Find a hut for the second night.
+tell The hut at the lake has room for everyone.
+== Make a plan for the meals on the spring tour.
+tell The plan is ready. @you, can everyone eat nuts?
+== Write an invitation to the spring tour.
+tell Dear hikers, spring is here, and so is our tour. Who wants to come along?
+== Make the invitation shorter.
+tell Spring is here. Come along!
+== Make the invitation friendlier.
+tell Dear friends, spring is here. We would love to see you!
+== Make the invitation shorter again.
+tell Dear friends, come along!
+== Make the invitation friendlier again.
+tell Dearest friends, please come along! We can't wait.

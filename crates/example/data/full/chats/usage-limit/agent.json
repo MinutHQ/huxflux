@@ -1,0 +1,56 @@
+{
+  "data": {
+    "account": "first",
+    "active_at_ms": 1773570064000,
+    "activity": "usage_limit",
+    "archived_at_ms": null,
+    "chosen_because": null,
+    "connection": null,
+    "doing": null,
+    "effort": null,
+    "harness": "other",
+    "id": "agt_000000000000000000000000000001d3",
+    "is_deleting": false,
+    "leads": false,
+    "line": "huxflux/check-all-translations",
+    "machine": "mch_00000000000000000000000000000002",
+    "model": {
+      "name": "Small",
+      "value": "small"
+    },
+    "name": "Check all translations",
+    "name_source": "user",
+    "naming": {
+      "failure": null,
+      "requests": 0,
+      "tokens": 0
+    },
+    "pinned_at_ms": null,
+    "project": null,
+    "reading": {
+      "has_news": true,
+      "marked_unread": false,
+      "read_to": 0,
+      "unread": true
+    },
+    "repository": {
+      "id": "rep_00000000000000000000000000000003",
+      "name": "lantern-app"
+    },
+    "started_by": null,
+    "tokens": {
+      "cached": 0,
+      "new": 0
+    },
+    "usage_limit": {
+      "account": "first",
+      "harness": "other",
+      "resets_at_ms": 1773581884000,
+      "turn": "trn_000000000000000000000000000001d6",
+      "waiting": false
+    },
+    "waiting_messages": 0,
+    "workspace": "wsp_000000000000000000000000000001d4"
+  },
+  "seq": 1610
+}

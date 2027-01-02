@@ -1,0 +1,14 @@
+use huxflux_kernel::{Error, MachineId, Result};
+use huxflux_policy::Caller;
+use huxflux_store::{NewEvent, Tx};
+
+use crate::{machines_events::MachineEvent, machines_store};
+
+/// Ends its connection and its token. What runs on the machine is not stopped.
+pub fn remove_machine(tx: &mut Tx<'_>, caller: Caller, id: MachineId) -> Result<()> {
+    caller.require_user()?;
+    if !machines_store::remove_machine(tx.connection(), id)? {
+        return Err(Error::not_found("machine_not_found", "There is no such machine."));
+    }
+    tx.publish(NewEvent::new(format!("machine:{id}"), Some("user".into()), &MachineEvent::Removed {})?)
+}

@@ -1,0 +1,41 @@
+# Checked by `cargo deny check`: known vulnerabilities, licences and where dependencies come from.
+[graph]
+all-features = true
+
+[advisories]
+yanked = "deny"
+
+[licenses]
+allow = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "Unicode-3.0", "Zlib"]
+exceptions = [
+  # A list of certificate authorities, which is data and not code.
+  { crate = "webpki-root-certs", allow = ["CDLA-Permissive-2.0"] },
+  # These ask for nothing in a compiled program.
+  { crate = "notify", allow = ["CC0-1.0"] },
+  { crate = "quoted_printable", allow = ["0BSD"] },
+  { crate = "xxhash-rust", allow = ["BSL-1.0"] },
+  { crate = "target-lexicon", allow = ["Apache-2.0 WITH LLVM-exception"] },
+  # Its files must stay under this licence, and nothing else has to. It makes the Swift and Kotlin code.
+  { crate = "uniffi", allow = ["MPL-2.0"] },
+  { crate = "uniffi_core", allow = ["MPL-2.0"] },
+  { crate = "uniffi_macros", allow = ["MPL-2.0"] },
+  { crate = "uniffi_meta", allow = ["MPL-2.0"] },
+  { crate = "uniffi_bindgen", allow = ["MPL-2.0"] },
+  { crate = "uniffi_internal_macros", allow = ["MPL-2.0"] },
+  { crate = "uniffi_pipeline", allow = ["MPL-2.0"] },
+  { crate = "uniffi_udl", allow = ["MPL-2.0"] },
+  { crate = "uniffi_parse_rs", allow = ["MPL-2.0"] },
+  # The same, for lists inside the library that merges edits. The hub contains them unchanged.
+  { crate = "imbl", allow = ["MPL-2.0"] },
+  { crate = "imbl-sized-chunks", allow = ["MPL-2.0"] },
+]
+private = { ignore = true }
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

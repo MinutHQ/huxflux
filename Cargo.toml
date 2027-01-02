@@ -1,0 +1,187 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+exclude = ["apps/desktop/src-tauri"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.91"
+publish = false
+license-file = "README.md"
+
+[workspace.dependencies]
+huxflux-access = { path = "crates/access" }
+huxflux-blackbox = { path = "crates/blackbox" }
+huxflux-chrome = { path = "crates/chrome" }
+huxflux-commonartifacts = { path = "crates/commonartifacts" }
+huxflux-connections = { path = "crates/connections" }
+huxflux-editing = { path = "crates/editing" }
+huxflux-exchange = { path = "crates/exchange" }
+huxflux-agents = { path = "crates/agents" }
+huxflux-artifacts = { path = "crates/artifacts" }
+huxflux-attention = { path = "crates/attention" }
+huxflux-importer = { path = "crates/importer" }
+huxflux-crashes = { path = "crates/crashes" }
+huxflux-decisions = { path = "crates/decisions" }
+huxflux-documents = { path = "crates/documents" }
+huxflux-docker = { path = "crates/docker" }
+huxflux-files = { path = "crates/files" }
+huxflux-git = { path = "crates/git" }
+huxflux-github = { path = "crates/github" }
+huxflux-harness = { path = "crates/harness" }
+huxflux-hostkit = { path = "crates/hostkit" }
+huxflux-hub = { path = "crates/hub" }
+huxflux-hux = { path = "crates/hux" }
+huxflux-jev = { path = "crates/jev" }
+huxflux-kernel = { path = "crates/kernel" }
+huxflux-live = { path = "crates/live" }
+huxflux-machines = { path = "crates/machines" }
+huxflux-notifications = { path = "crates/notifications" }
+huxflux-pages = { path = "crates/pages" }
+huxflux-placement = { path = "crates/placement" }
+huxflux-plugins = { path = "crates/plugins" }
+huxflux-previews = { path = "crates/previews" }
+huxflux-policy = { path = "crates/policy" }
+huxflux-processes = { path = "crates/processes" }
+huxflux-profiles = { path = "crates/profiles" }
+huxflux-projects = { path = "crates/projects" }
+huxflux-protocol = { path = "crates/protocol" }
+huxflux-pulls = { path = "crates/pulls" }
+huxflux-push = { path = "crates/push" }
+huxflux-relay = { path = "crates/relay" }
+huxflux-releases = { path = "crates/releases" }
+huxflux-remote = { path = "crates/remote" }
+huxflux-runner = { path = "crates/runner" }
+huxflux-sandbox = { path = "crates/sandbox" }
+huxflux-sandboxes = { path = "crates/sandboxes" }
+huxflux-sdk = { path = "crates/sdk" }
+huxflux-sites = { path = "crates/sites" }
+huxflux-store = { path = "crates/store" }
+huxflux-tasks = { path = "crates/tasks" }
+huxflux-testkit = { path = "crates/testkit" }
+huxflux-tools = { path = "crates/tools" }
+huxflux-tunnel = { path = "crates/tunnel" }
+huxflux-updates = { path = "crates/updates" }
+huxflux-usage = { path = "crates/usage" }
+huxflux-viewer = { path = "crates/viewer" }
+huxflux-vcs = { path = "crates/vcs" }
+huxflux-computer = { path = "crates/computer" }
+huxflux-watcher = { path = "crates/watcher" }
+huxflux-web = { path = "crates/web" }
+huxflux-workbench = { path = "crates/workbench" }
+huxflux-workspaces = { path = "crates/workspaces" }
+
+anyhow = "1"
+async-trait = "0.1"
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "matched-path", "query", "tokio", "ws"] }
+base64 = "0.22"
+boon = "0.6"
+clap = { version = "4", features = ["derive", "env"] }
+crc32fast = "1.5"
+fastrand = "2"
+flate2 = "1"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+getrandom = "0.4"
+http-body-util = "0.1"
+hyper = { version = "1", default-features = false, features = ["http1", "server"] }
+hyper-util = { version = "0.1", default-features = false, features = ["service", "tokio"] }
+jiff = { version = "0.2", features = ["serde"] }
+lettre = { version = "0.11.27", default-features = false, features = ["aws-lc-rs", "builder", "rustls-native-certs", "serde", "smtp-transport", "tokio1-rustls"] }
+loro = { version = "1.21", default-features = false }
+minisign = "0.11"
+minisign-verify = "0.3"
+notify = "9"
+percent-encoding = "2"
+pty-process = { version = "0.5", features = ["async"] }
+qrcode = { version = "0.14", default-features = false }
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
+regex = { version = "1", default-features = false, features = ["std", "unicode-case", "unicode-perl"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "stream", "system-proxy"] }
+rusqlite = { version = "0.41", features = ["bundled", "fallible_uint", "functions"] }
+rustix = { version = "1", features = ["fs", "param", "process"] }
+rustls = { version = "0.23", default-features = false, features = ["std"] }
+rustls-native-certs = "0.8"
+semver = { version = "1", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+similar = { version = "2", features = ["wasm32_web_time"] }
+tar = { version = "0.4", default-features = false }
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
+# The same version as axum uses.
+tokio-tungstenite = { version = "0.29", default-features = false, features = ["handshake"] }
+tokio-rustls = { version = "0.26", default-features = false }
+tokio-util = { version = "0.7", features = ["rt"] }
+tower-http = { version = "0.7", features = ["cors", "fs"] }
+tracing = { version = "0.1", default-features = false, features = ["std"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "env-filter", "fmt"] }
+url = { version = "2", features = ["serde"] }
+utoipa = "6"
+utoipa-axum = "0.3"
+uuid = { version = "1", features = ["v7"] }
+# The tool that finishes the build must have the same version.
+wasm-bindgen = "=0.2.131"
+web-time = "1"
+wasm-bindgen-futures = "0.4"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unreachable_pub = "warn"
+unused_qualifications = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# A crash in the hub or runner takes every agent with it: return errors instead.
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+todo = "warn"
+unimplemented = "warn"
+unreachable = "warn"
+indexing_slicing = "warn"
+string_slice = "warn"
+arithmetic_side_effects = "allow"
+# Silent failures and leftovers.
+let_underscore_must_use = "warn"
+let_underscore_future = "warn"
+dbg_macro = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
+allow_attributes_without_reason = "warn"
+# Async mistakes.
+await_holding_lock = "warn"
+large_futures = "warn"
+# Pedantic lints that cost more than they give here.
+missing_errors_doc = "allow"
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+
+# Tests spend most of their time in SQLite and other dependencies, which are built only once.
+[profile.dev]
+debug = "line-tables-only"
+
+# Its tests compute for most of a minute otherwise.
+[profile.dev.package.huxflux-documents]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
+
+# For browsers, which download it.
+[profile.browser]
+inherits = "release"
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+# `wasm-bindgen` does it, and needs some of it first.
+strip = "none"
+
+[profile.release]
+lto = "thin"
+strip = "symbols"

@@ -1,0 +1,24 @@
+{
+  "data": {
+    "commands": [
+      {
+        "description": "Does review",
+        "hint": "[what]",
+        "is_skill": false,
+        "name": "review",
+        "source": "repository"
+      },
+      {
+        "description": "Does compact",
+        "hint": "[what]",
+        "is_skill": false,
+        "name": "compact",
+        "source": "repository"
+      }
+    ],
+    "from": "agent",
+    "harness": "scripted",
+    "seen_at_ms": 1773570064000
+  },
+  "seq": 1610
+}

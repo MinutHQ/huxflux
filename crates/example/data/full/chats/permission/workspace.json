@@ -1,0 +1,15 @@
+{
+  "data": {
+    "base": null,
+    "failure": null,
+    "folder": "/example/runner/workspaces/wsp_000000000000000000000000000001dd",
+    "id": "wsp_000000000000000000000000000001dd",
+    "line": "huxflux/delete-the-demo-data",
+    "machine": "mch_00000000000000000000000000000002",
+    "operation": null,
+    "repository": "rep_00000000000000000000000000000003",
+    "state": "ready",
+    "used_folder": null
+  },
+  "seq": 1610
+}

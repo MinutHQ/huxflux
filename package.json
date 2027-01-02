@@ -16,7 +16,7 @@
     "dev:docs": "pnpm --filter huxflux-docs dev",
     "build:docs": "pnpm --filter huxflux-docs build",
     "typecheck": "pnpm -r --if-present typecheck",
-    "lint": "eslint . && node scripts/check-domains.mjs && node scripts/check-migrations.mjs",
+    "lint": "eslint . && node scripts/check-domains.mjs && node scripts/check-migrations.mjs && node scripts/check-standalone.mjs",
     "test": "vitest run",
     "test:watch": "vitest"
   },

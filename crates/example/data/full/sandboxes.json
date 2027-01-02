@@ -1,0 +1,58 @@
+{
+  "data": {
+    "kinds": [
+      {
+        "can_pause": false,
+        "cannot": [],
+        "longest_minutes": 1440,
+        "name": "example",
+        "problem": null,
+        "runs_in": "local_sandbox",
+        "title": "Example sandbox"
+      }
+    ],
+    "sandboxes": [
+      {
+        "at_risk": null,
+        "ends_at_ms": 1773571504000,
+        "id": "sbx_00000000000000000000000000000265",
+        "image": "lantern",
+        "is_running": true,
+        "is_saved": false,
+        "is_wanted": true,
+        "kind": "example",
+        "left_ms": null,
+        "level": "limited",
+        "machine": "mch_00000000000000000000000000000266",
+        "minutes": 8,
+        "name": "Test machine",
+        "pause_minutes": null,
+        "problem": null,
+        "profile": null,
+        "runs_in": "local_sandbox",
+        "saving": {
+          "on_delete": null,
+          "on_loss": null
+        },
+        "since_ms": 1773571024000,
+        "stage": "ending"
+      }
+    ],
+    "saving": {
+      "on_delete": false,
+      "on_loss": true
+    },
+    "unknown": [
+      {
+        "fate": "undecided",
+        "id": "sbx_00000000000000000000000000000001",
+        "is_running": true,
+        "is_there": true,
+        "kind": "example",
+        "problem": null,
+        "since_ms": null
+      }
+    ]
+  },
+  "seq": 1610
+}

@@ -1,0 +1,198 @@
+# Builds and releases the new server in `crates/`. Only ever started by hand. Without `publish`, it makes and tests the
+# downloads, and nobody else sees them.
+name: Release new server
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: A version such as 1.2.3, or 1.2.3-beta.4 for beta
+        required: true
+        type: string
+      publish:
+        description: Publish it for everyone
+        required: true
+        default: false
+        type: boolean
+
+concurrency:
+  group: release-server
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build for ${{ matrix.target }}
+    strategy:
+      matrix:
+        include:
+          # An older Ubuntu, because a program runs only with the C library it was built with or a newer one.
+          - { target: linux-x86_64, runner: ubuntu-22.04, rust: x86_64-unknown-linux-gnu }
+          - { target: linux-aarch64, runner: ubuntu-22.04-arm, rust: aarch64-unknown-linux-gnu }
+          - { target: macos-aarch64, runner: macos-15, rust: aarch64-apple-darwin }
+          - { target: macos-x86_64, runner: macos-15, rust: x86_64-apple-darwin }
+    runs-on: ${{ matrix.runner }}
+    env:
+      VERSION: ${{ inputs.version }}
+      RUST: ${{ matrix.rust }}
+      TARGET: ${{ matrix.target }}
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+      # Otherwise tar adds files that only a Mac understands.
+      COPYFILE_DISABLE: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Installs the version pinned in rust-toolchain.toml.
+      - name: Setup Rust
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add "$RUST"
+
+      - name: Set the version
+        run: node scripts/set-server-version.mjs "$VERSION"
+
+      - name: Build
+        run: cargo build --release --locked --target "$RUST" -p huxflux-cli -p huxflux-hux
+
+      - name: Pack
+        run: |
+          mkdir packed
+          tar -czf "packed/huxflux-$VERSION-$TARGET.tar.gz" -C "target/$RUST/release" huxflux hux
+          ls -l packed
+
+      - name: Keep the archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-${{ matrix.target }}
+          path: packed
+          if-no-files-found: error
+
+  sign:
+    name: Describe and sign
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.3.0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install the program that signs
+        run: pnpm install --frozen-lockfile --filter huxflux-desktop
+
+      - name: Get the archives
+        uses: actions/download-artifact@v4
+        with:
+          pattern: server-*
+          path: release
+          merge-multiple: true
+
+      - name: Describe the version
+        run: node scripts/describe-server-release.mjs "$VERSION" release "https://github.com/$GITHUB_REPOSITORY/releases/download"
+
+      - name: Sign
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          for described in "$PWD"/release/server-*/release.json; do
+            (cd apps/desktop && pnpm tauri signer sign "$described" > /dev/null)
+            test -s "$described.sig"
+          done
+
+      # Where each file is when it is published.
+      - name: Put everything in its place
+        run: |
+          case $VERSION in *-*) own=beta ;; *) own=stable ;; esac
+          mv release/*.tar.gz "release/server-$own/"
+          for folder in release/server-*; do cp crates/cli/install.sh "$folder/"; done
+
+      - name: Keep it
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed
+          path: release
+          if-no-files-found: error
+
+  try:
+    name: Install on ${{ matrix.runner }}
+    needs: sign
+    strategy:
+      matrix:
+        runner: [ubuntu-22.04, ubuntu-22.04-arm, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Get what would be published
+        uses: actions/download-artifact@v4
+        with:
+          name: signed
+          path: release
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          path: code
+
+      # With the key that is in the program, which shows that the signature is right.
+      - name: Install, look and uninstall
+        env:
+          VERSION: ${{ inputs.version }}
+          HUXFLUX_RELEASES: http://127.0.0.1:8765
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory release > /dev/null 2>&1 &
+          key=$(sed -n 's/.*KEY: &str = "\(.*\)";/\1/p' code/crates/cli/src/cli_own_releases.rs)
+          mkdir "$HOME/.huxflux"
+          printf '{"updates":{"from":"%s","key":"%s"}}' "$HUXFLUX_RELEASES" "$key" > "$HOME/.huxflux/settings.json"
+          until curl -fs "$HUXFLUX_RELEASES" > /dev/null; do sleep 0.2; done
+          case $VERSION in *-*) option=--beta channel=beta ;; *) option= channel=stable ;; esac
+          curl -fsSL "$HUXFLUX_RELEASES/server-$channel/install.sh" | sh -s -- --no-start $option
+          test "$("$HOME/.local/bin/huxflux" --version)" = "huxflux $VERSION"
+          "$HOME/.local/bin/huxflux" uninstall --delete-data
+          test ! -e "$HOME/.huxflux"
+
+  publish:
+    name: Publish
+    needs: try
+    if: inputs.publish && (github.ref == 'refs/heads/beta' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Get what was tested
+        uses: actions/download-artifact@v4
+        with:
+          name: signed
+          path: release
+
+      # One GitHub release for each channel, which only holds files. It is never the latest one, because the desktop app
+      # looks there. The description goes last, so it never names an archive that isn't there yet.
+      - name: Publish
+        run: |
+          for folder in $(ls -rd release/server-*); do
+            tag=$(basename "$folder")
+            gh release view "$tag" > /dev/null 2>&1 ||
+              gh release create "$tag" --target "$GITHUB_SHA" --prerelease --latest=false \
+                --title "New server (${tag#server-})" \
+                --notes "Downloads for the installer and for updates. Install it with: curl -fsSL https://github.com/$GH_REPO/releases/download/$tag/install.sh | sh"
+            for archive in "$folder"/*.tar.gz; do
+              if [ -e "$archive" ]; then gh release upload "$tag" --clobber "$archive"; fi
+            done
+            gh release upload "$tag" --clobber "$folder/install.sh" "$folder/release.json.sig" "$folder/release.json"
+          done

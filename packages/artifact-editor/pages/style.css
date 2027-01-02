@@ -1,0 +1,98 @@
+:root {
+  color-scheme: light dark;
+  --page: #ece8e1;
+  --paper: #ffffff;
+  --text: #1f1d1a;
+  --quiet: #625d55;
+  --line: #d8d3ca;
+  --on: #e4ded4;
+  --warn: #9a3412;
+  --accent: #1a5fb4;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #12100f;
+    --paper: #1c1a18;
+    --text: #ece8e1;
+    --quiet: #a39c91;
+    --line: #3a3630;
+    --on: #3a3630;
+    --warn: #fdba74;
+    --accent: #8ab8f5;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  background: var(--page);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  font: 14px/1.5 system-ui, sans-serif;
+  gap: 12px;
+  height: 100dvh;
+  margin: 0;
+  padding: 12px;
+}
+button {
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  min-height: 34px;
+  min-width: 34px;
+  padding: 0 8px;
+}
+button:hover { background: var(--on); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button:disabled { cursor: default; opacity: 0.35; }
+button[aria-pressed="true"] { background: var(--on); font-weight: 700; }
+.top { align-items: center; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.top h1 { font-size: 16px; margin: 0; }
+.top p { color: var(--quiet); flex: 1 1 260px; margin: 0; }
+.top button { background: var(--text); color: var(--page); font-weight: 600; padding: 0 14px; }
+.panes { display: grid; flex: 1; gap: 12px; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; min-height: 0; }
+.pane {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.pane header { align-items: center; display: flex; gap: 8px; min-height: 42px; padding: 4px 12px; }
+.pane h2 { font-size: 14px; margin: 0; }
+.people { display: flex; flex: 1; gap: 4px; min-width: 0; overflow: hidden; }
+.person { border-radius: 99px; color: #fff; font-size: 11px; font-weight: 600; overflow: hidden; padding: 2px 8px; text-overflow: ellipsis; white-space: nowrap; }
+.status { color: var(--quiet); font-size: 12px; white-space: nowrap; }
+.status.offline { color: var(--warn); font-weight: 600; }
+.switch { align-items: center; cursor: pointer; display: flex; font-size: 12px; gap: 6px; min-height: 34px; white-space: nowrap; }
+.switch input { accent-color: var(--accent); height: 18px; margin: 0; width: 18px; }
+.bar { border-block: 1px solid var(--line); display: flex; gap: 2px; overflow-x: auto; padding: 4px 8px; scrollbar-width: none; }
+.bar button { flex: none; }
+.notice { background: var(--on); margin: 0; max-height: 30%; overflow: auto; padding: 8px 12px; white-space: pre-wrap; }
+.editor { flex: 1; min-height: 0; }
+@media (max-width: 720px) {
+  body { gap: 8px; padding: 8px; }
+  .panes { grid-auto-flow: row; grid-auto-rows: minmax(0, 1fr); }
+  .top { gap: 4px 10px; }
+  .top p { flex-basis: 100%; font-size: 12px; order: 3; }
+  .top h1 { flex: 1; }
+}
+.styles { align-items: center; border-top: 0; font-size: 12px; gap: 10px; }
+.block { color: var(--quiet); flex: none; font-family: ui-monospace, Menlo, Consolas, monospace; min-width: 5.5em; }
+.field { align-items: center; display: flex; flex: none; gap: 5px; }
+.field input { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; color: inherit; font: inherit; height: 28px; }
+.field input[type="number"] { padding: 0 4px; width: 54px; }
+.field input[type="color"] { padding: 2px; width: 34px; }
+.field input:disabled { opacity: 0.35; }
+.file { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; flex: none; }
+.file summary { cursor: pointer; font-weight: 600; padding: 8px 12px; }
+.file summary span { color: var(--quiet); font-weight: 400; }
+.file pre { border-top: 1px solid var(--line); font-size: 12px; margin: 0; max-height: 28dvh; overflow: auto; padding: 8px 0; }
+.file pre span { display: block; padding: 0 12px; white-space: pre-wrap; }
+.file pre .changed { background: color-mix(in srgb, var(--accent) 22%, transparent); }

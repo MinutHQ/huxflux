@@ -49,3 +49,299 @@ jobs:
 
       - name: Test
         run: pnpm test
+
+  rust:
+    name: Rust checks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: always
+      RUSTFLAGS: -D warnings
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/cargo-deny
+            ~/.cargo/registry
+            target
+          key: rust-checks-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ github.sha }}
+          restore-keys: rust-checks-${{ runner.os }}-
+
+      - name: Know what is as in the last build
+        run: node scripts/keep-file-times.mjs restore
+
+      # Installs the version pinned in rust-toolchain.toml.
+      - name: Setup Rust
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Structure
+        run: cargo xtask
+
+      - name: Comments
+        env:
+          VALE_VERSION: 3.33.2
+          VALE_SHA256: ef04b950da574cc8eda6bc51293e49efae84026a6a8df7928a7f8ca0333af706
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/vale.tar.gz" "https://github.com/vale-cli/vale/releases/download/v${VALE_VERSION}/vale_${VALE_VERSION}_Linux_64-bit.tar.gz"
+          echo "$VALE_SHA256  $RUNNER_TEMP/vale.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/vale.tar.gz" -C "$RUNNER_TEMP" vale
+          "$RUNNER_TEMP/vale" sync
+          "$RUNNER_TEMP/vale" --no-skip crates
+
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --locked
+
+      - name: Remember what was built
+        run: node scripts/keep-file-times.mjs save
+
+      - name: Dependencies (vulnerabilities, licences, sources)
+        run: |
+          command -v cargo-deny || RUSTFLAGS= cargo install cargo-deny --locked
+          cargo deny check
+
+  rust-tests:
+    name: Rust tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: always
+      RUSTFLAGS: -D warnings
+      # Without them, programs are a third of the size. Some tests send the whole program to a sandbox.
+      CARGO_PROFILE_DEV_DEBUG: "false"
+      CARGO_PROFILE_DEV_STRIP: debuginfo
+      # It would make up half of what is kept for the next build.
+      CARGO_INCREMENTAL: 0
+      # Many tests wait, such as for another program, and need no core meanwhile.
+      NEXTEST_TEST_THREADS: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Get the last Rust build
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: new-server-tests-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ github.sha }}
+          restore-keys: new-server-tests-${{ runner.os }}-
+
+      # What an earlier state of the code needed stays in it. Beyond this size, getting it takes longer than building.
+      - name: Start anew if the build has grown
+        run: |
+          size=$(du -sm target 2>/dev/null | cut -f1)
+          echo "The last build has ${size:=0} MB"
+          if [ "$size" -gt 10000 ]; then rm -rf target; fi
+
+      - name: Know what is as in the last build
+        run: node scripts/keep-file-times.mjs restore
+
+      # Installs the version pinned in rust-toolchain.toml.
+      - name: Setup Rust
+        run: rustup show active-toolchain || rustup toolchain install
+
+      # Runs an example plugin.
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup nextest
+        env:
+          VERSION: 0.9.155
+          SHA256: 57a03a92e0777006803c182d1008645f63970ee1a6ccba205f06ae9971d3ded3
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/nextest.tar.gz" "https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-${VERSION}/cargo-nextest-${VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/nextest.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/nextest.tar.gz" -C "$HOME/.cargo/bin" cargo-nextest
+
+      # Some versions of Ubuntu let bubblewrap work only with a rule that is not turned on. If it doesn't work, this
+      # fails here rather than in every test.
+      - name: Setup bubblewrap
+        run: |
+          works() { bwrap --unshare-all --unshare-user --disable-userns --ro-bind / / --proc /proc true; }
+          get() { sudo apt-get install --yes --no-install-recommends bubblewrap apparmor-profiles; }
+          get || { sudo apt-get update && get; }
+          rule=/usr/share/apparmor/extra-profiles/bwrap-userns-restrict
+          if ! works && [ -f "$rule" ]; then
+            sudo cp "$rule" /etc/apparmor.d/
+            sudo apparmor_parser --replace /etc/apparmor.d/bwrap-userns-restrict
+          fi
+          works
+
+      - name: Build
+        run: cargo nextest run --workspace --locked --no-run
+
+      - name: Remember what was built
+        run: node scripts/keep-file-times.mjs save
+
+      # Also if a test fails, because the next push then builds only what it changes.
+      - name: Keep the Rust build
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: new-server-tests-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ github.sha }}
+
+      # Tests make thousands of small databases that wait until the disk has everything. Memory answers at once.
+      - name: Keep the files of tests in memory
+        run: sudo mount -t tmpfs -o mode=1777,size=6g tmpfs /tmp
+
+      - name: Test
+        run: cargo nextest run --workspace --locked
+
+      # About twice what they need: the same tests took 82 seconds on one computer of GitHub and 127 on another.
+      - name: Tests are fast
+        run: node scripts/check-test-times.mjs 45 165
+
+      # The official clients of MCP and A2A, the plugin for Modal and the real Docker, which not every computer has. So
+      # they are asked for by name. Choosing them with `--package` would build everything again with other features.
+      # Packages come without their own scripts, and nothing here reaches the real services.
+      - name: Test with programs of others
+        run: |
+          npm ci --ignore-scripts --prefix crates/connections/examples
+          npm ci --ignore-scripts --omit=optional --prefix crates/plugins/examples/modal
+          docker pull --quiet ubuntu:24.04
+          cargo nextest run --workspace --locked --run-ignored only -E '
+            (package(huxflux-connections) and test(/^sdk::/))
+            or (package(huxflux-cli) and test(/^(sandboxes|modal)::/))'
+
+      # A browser makes a sandbox inside of ours. Ubuntu's rule forbids that, so this uses the one from
+      # crates/sandbox/README.md. Before this step, everything was tested with Ubuntu's.
+      - name: Setup a browser for agents
+        run: |
+          nests() { bwrap --unshare-all --uid 1000 --gid 1000 --ro-bind / / --proc /proc bwrap --unshare-all --ro-bind / / true; }
+          if ! nests; then
+            sudo apparmor_parser --remove /etc/apparmor.d/bwrap-userns-restrict || true
+            printf '%s\n' 'abi <abi/4.0>,' 'include <tunables/global>' \
+              'profile bwrap /usr/bin/bwrap flags=(unconfined) {' '  userns,' '}' > "$RUNNER_TEMP/bwrap"
+            sudo apparmor_parser --replace "$RUNNER_TEMP/bwrap"
+          fi
+          nests
+          npm install --global agent-browser@0.45.1
+          google-chrome-stable --version
+          # Chrome itself no longer loads an extension from the command line. This one comes with the computer.
+          /usr/bin/chromium --version
+          # The first start reads a lot from the disk, which takes longer than a test waits.
+          timeout 60 /usr/bin/chromium --headless=new --no-sandbox --disable-gpu --dump-dom about:blank > /dev/null
+
+      - name: Test the browser for agents
+        env:
+          # Browsers don't wait, they compute.
+          NEXTEST_TEST_THREADS: 4
+        run: >-
+          cargo nextest run --workspace --locked --run-ignored only
+          -E 'package(huxflux-pages) or package(huxflux-chrome) or test(/^(browsers?|chrome)::/)'
+
+  browser:
+    name: Browser tests
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      CARGO_TERM_COLOR: always
+      # Only one package is installed here, and pnpm would install the others before each script.
+      pnpm_config_verify_deps_before_run: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: browser-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'Cargo.lock') }}-${{ github.sha }}
+          restore-keys: browser-${{ runner.os }}-
+
+      - name: Know what is as in the last build
+        run: node scripts/keep-file-times.mjs restore
+
+      # Installs the version pinned in rust-toolchain.toml.
+      - name: Setup Rust
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add wasm32-unknown-unknown
+
+      # The version must be the one in Cargo.lock.
+      - name: Setup wasm-bindgen
+        env:
+          VERSION: 0.2.131
+          SHA256: 98086fb6ceb07d67906c476c7d1ea86fa1a0c6b8ccf5d1023acdaf7088fec862
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/wasm-bindgen.tar.gz" "https://github.com/wasm-bindgen/wasm-bindgen/releases/download/${VERSION}/wasm-bindgen-${VERSION}-x86_64-unknown-linux-musl.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/wasm-bindgen.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/wasm-bindgen.tar.gz" -C "$HOME/.cargo/bin" --strip-components=1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11.3.0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: |
+          pnpm install --frozen-lockfile --filter @huxflux/relay-client --filter '@common-artifacts/*' --filter huxflux
+          pnpm --filter @huxflux/relay-client exec playwright install --with-deps --only-shell chromium
+
+      - name: Test that pages of strangers reach nothing
+        run: pnpm --filter @common-artifacts/sdk test:browser
+
+      - name: Lint
+        run: cargo clippy -p huxflux-browser --target wasm32-unknown-unknown --locked -- -D warnings
+
+      # What is in Git must be what these sources give.
+      - name: Build for browsers
+        run: |
+          pnpm --filter @huxflux/relay-client wasm
+          sha256sum packages/relay-client/wasm/*.wasm
+          pnpm --filter @common-artifacts/editing wasm
+          git diff --exit-code packages/relay-client/wasm packages/common-artifacts-editing/wasm
+
+      - name: Build the hub and the relay
+        run: cargo build --locked -p huxflux-cli -p huxflux-relay -p huxflux-example --bins
+
+      - name: Test
+        run: pnpm --filter @huxflux/relay-client test:browser
+
+      - name: Test that two windows edit together
+        run: |
+          pnpm --filter @common-artifacts/editor build
+          pnpm --filter @common-artifacts/editor test:browser
+
+      - name: Test a system without Huxflux
+        run: |
+          pnpm --filter @common-artifacts/editing --filter @common-artifacts/example typecheck
+          pnpm --filter @common-artifacts/editing test
+          pnpm --filter @common-artifacts/example test:browser
+
+      - name: Test the hub as a home for artifacts
+        run: node scripts/check-artifacts-home.mjs
+
+      - name: Test the hub with an artifact that lives elsewhere
+        run: node scripts/check-artifacts-there.mjs
+
+      # Uses the browser from above.
+      - name: Test that pages of agents reach nothing
+        env:
+          NODE_PATH: ${{ github.workspace }}/packages/relay-client/node_modules
+        run: cargo test --locked -p huxflux-cli --test all -- isolation --ignored
+
+      - name: Remember what was built
+        run: node scripts/keep-file-times.mjs save

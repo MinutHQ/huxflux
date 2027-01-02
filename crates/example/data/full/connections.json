@@ -1,0 +1,33 @@
+{
+  "data": [
+    {
+      "created_at_ms": 1773571024000,
+      "id": "con_00000000000000000000000000000204",
+      "muted": false,
+      "muted_in": [],
+      "name": "Helper",
+      "picture": "10a12b45a73d989d3ec4ff1b60886cfd3957c37476b9468a58a7f44b57b1770f",
+      "rights": {
+        "access": {
+          "browser": "none",
+          "level": "full",
+          "profile": null,
+          "runs_in": "machine"
+        },
+        "answers_permissions": false,
+        "callbacks": [],
+        "harnesses": [
+          "scripted"
+        ],
+        "machines": [
+          "mch_00000000000000000000000000000002"
+        ],
+        "projects": false,
+        "repositories": [],
+        "tokens": 1000000,
+        "workers": 2
+      }
+    }
+  ],
+  "seq": 1610
+}

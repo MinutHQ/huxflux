@@ -1,0 +1,104 @@
+{
+  "about": "`entered`: what a person can give as a server, and what it is read as. `api`: what the server https://acme.com can name as its API, and as what it is read. `elsewhere`: other addresses that this server can name, such as its file storage. `networks`: where a name may lead.",
+  "entered": {
+    "right": [
+      [
+        "agents.acme.com",
+        "https://agents.acme.com/"
+      ],
+      [
+        "https://acme.com:8443/a?b#c",
+        "https://acme.com:8443/"
+      ],
+      [
+        "http://localhost:4380",
+        "http://localhost:4380/"
+      ],
+      [
+        "http://127.0.0.1:4380",
+        "http://127.0.0.1:4380/"
+      ]
+    ],
+    "wrong": [
+      "",
+      "http://acme.com",
+      "ftp://acme.com",
+      "https://192.168.1.2",
+      "https://169.254.169.254",
+      "https://0x0a000001",
+      "https://[fd00::1]",
+      "https://[::ffff:10.0.0.1]",
+      "https://me:secret@acme.com"
+    ]
+  },
+  "api": {
+    "right": [
+      [
+        "https://acme.com/api/v1",
+        "https://acme.com/api/v1/"
+      ],
+      [
+        "/api/v1/",
+        "https://acme.com/api/v1/"
+      ]
+    ],
+    "wrong": [
+      "https://evil.example/api",
+      "//evil.example/api",
+      "https://acme.com:444/api",
+      "https://api.acme.com/",
+      "http://acme.com/api",
+      "http://localhost/api",
+      "https://acme.com@evil.example/"
+    ]
+  },
+  "elsewhere": {
+    "right": [
+      "https://files.example/a?key=1"
+    ],
+    "wrong": [
+      "http://files.example/a",
+      "http://localhost:4380/",
+      "https://127.0.0.1/",
+      "https://10.0.0.1/a",
+      "https://[::1]/",
+      "file:///etc/passwd"
+    ]
+  },
+  "networks": {
+    "public": [
+      "1.1.1.1",
+      "172.32.0.1",
+      "100.128.0.1",
+      "2606:4700::1111",
+      "::ffff:1.1.1.1",
+      "64:ff9b::101:101"
+    ],
+    "private": [
+      "0.0.0.0",
+      "10.1.2.3",
+      "100.64.0.1",
+      "127.0.0.2",
+      "169.254.169.254",
+      "172.16.0.1",
+      "172.31.255.255",
+      "192.168.0.1",
+      "192.0.0.1",
+      "198.19.0.1",
+      "224.0.0.1",
+      "255.255.255.255",
+      "::",
+      "::1",
+      "::ffff:127.0.0.1",
+      "::127.0.0.1",
+      "fe80::1",
+      "fc00::1",
+      "fd12::1",
+      "ff02::1",
+      "64:ff9b::a00:1",
+      "2002:a00:1::",
+      "2001:db8::1",
+      "2001::1"
+    ]
+  }
+}

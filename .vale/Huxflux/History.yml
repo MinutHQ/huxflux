@@ -1,0 +1,13 @@
+extends: existence
+message: "'%s' tells history. That belongs in the commit message."
+level: suggestion
+scope: comment
+ignorecase: true
+tokens:
+  - 'previously'
+  - 'used to be'
+  - '(was|were|been) (changed|refactored|renamed|moved|replaced|extracted|removed|added)'
+  - '(moved|extracted|refactored|renamed|split out|ported) (from|out of|to)'
+  - 'new implementation'
+  - 'as (requested|discussed)'
+  - 'legacy'

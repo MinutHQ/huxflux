@@ -1,0 +1,84 @@
+[package]
+name = "huxflux-hub"
+description = "Puts the features together, serves the API and starts and stops everything"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+repository = "https://github.com/MinutHQ/huxflux"
+autotests = false
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+huxflux-plugins.workspace = true
+anyhow.workspace = true
+async-trait.workspace = true
+axum.workspace = true
+futures-util.workspace = true
+gethostname = "1"
+huxflux-access.workspace = true
+huxflux-agents.workspace = true
+huxflux-artifacts.workspace = true
+huxflux-attention.workspace = true
+huxflux-importer.workspace = true
+huxflux-commonartifacts.workspace = true
+huxflux-blackbox.workspace = true
+huxflux-connections.workspace = true
+huxflux-crashes.workspace = true
+huxflux-editing.workspace = true
+huxflux-exchange.workspace = true
+huxflux-decisions.workspace = true
+huxflux-files.workspace = true
+huxflux-github.workspace = true
+huxflux-jev.workspace = true
+huxflux-kernel.workspace = true
+huxflux-machines.workspace = true
+huxflux-notifications.workspace = true
+huxflux-placement.workspace = true
+huxflux-policy.workspace = true
+huxflux-profiles.workspace = true
+huxflux-previews.workspace = true
+huxflux-projects.workspace = true
+huxflux-protocol.workspace = true
+huxflux-pulls.workspace = true
+huxflux-push.workspace = true
+huxflux-releases.workspace = true
+huxflux-remote.workspace = true
+huxflux-sandboxes.workspace = true
+huxflux-sites.workspace = true
+huxflux-store.workspace = true
+huxflux-tasks.workspace = true
+huxflux-tools.workspace = true
+huxflux-tunnel.workspace = true
+huxflux-updates.workspace = true
+huxflux-usage.workspace = true
+huxflux-web.workspace = true
+huxflux-workbench.workspace = true
+huxflux-workspaces.workspace = true
+jiff.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "net"] }
+tokio-util.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+utoipa.workspace = true
+utoipa-axum.workspace = true
+
+[dev-dependencies]
+huxflux-hostkit.workspace = true
+huxflux-relay.workspace = true
+huxflux-testkit.workspace = true
+reqwest.workspace = true
+rusqlite.workspace = true
+tempfile.workspace = true
+tokio.workspace = true

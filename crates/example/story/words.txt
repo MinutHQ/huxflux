@@ -1,0 +1,87 @@
+== help
+tell I am a scripted agent. Write one of these words, and I do what it says:\n\n
+tell - `slow`: a long answer, word by word\n- `think`: thoughts before the answer\n- `tools`: uses tools, one of which fails\n
+tell - `change`: changes files\n- `plan`: works through a plan\n- `picture`: shows a picture\n
+tell - `permission`: asks for permission\n- `question`: asks for a choice\n- `form`: asks for several things\n- `secret`: asks for a key\n- `project`: proposes a project\n
+tell - `artifact`: publishes a page\n- `burst`: a lot of text at once\n- `long`: many steps, for scrolling\n- `work`: works for a minute, so that you can stop it\n
+tell - `fail`: its turn fails\n- `crash`: its program ends\n- `limit`: has no usage left\n
+tell - `react`: puts an emoji on your message\n
+tell - `steps`: does what the next lines say, such as `tell Hello` or `run ls`\n
+== slow
+slow 120 This answer comes word by word, as from a real agent. An app should show each part as soon as it arrives, keep what is there already, and stay at the end only if the user is there.\n\n
+slow 120 The second part comes after a short line. If you stop me now, the part that you have seen stays.
+== think
+think This needs a moment.
+pause 1500
+think First I look at what there is, then at what is missing.
+pause 1500
+tell Here is the answer.
+== tools
+open README.md
+pause 700
+run ls
+pause 700
+run echo "This one fails" && exit 1
+pause 700
+tell Two tools worked, and one failed.
+== change
+write notes.md # Notes\n\nMade by the scripted agent.\n
+pause 700
+run echo "- one more line" >> notes.md
+tell I made a file with a few lines.
+== plan
+plan > Look around; Make a change; Check it
+pause 1500
+plan x Look around; > Make a change; Check it
+write plan.md Done as planned.\n
+pause 1500
+plan x Look around; x Make a change; > Check it
+pause 1500
+plan x Look around; x Make a change; x Check it
+tell The plan is done.
+== picture
+picture {story}/map.png
+tell A map.
+== permission
+ask Delete all files in build
+tell That was the question for permission.
+== form
+fill Tell me about the new hike.; Name; Distance in km; Anything else
+tell That was the form.
+== question
+choose Which color should it be?; Red; Green; Blue
+tell That was the question.
+== secret
+use ask_for_secret {"what": "Deploy key", "why": "To try the form for secrets.", "hosts": ["deploy.lantern.example"]}
+tell I go on as soon as I have it.
+== project
+use start_project {"name": "A new project", "goal": "Try how a project starts.", "workers": 2, "tokens": 1000000}
+tell It starts once you agree.
+== react
+use react {"emoji": "👍"}
+== artifact
+write page/index.html <!doctype html><title>Hello</title><h1>Hello from the scripted agent</h1>\n
+use publish_artifact {"files": ["page/index.html"], "title": "Hello", "text": "A page that says hello."}
+tell I made a page for you.
+== burst
+flood 2000
+== long
+repeat 50
+think Step {n}
+run echo {n}
+tell Step {n} of 50 is done.\n\n
+again
+== work
+repeat 60
+pause 1000
+tell {n}
+again
+tell I am done.
+== fail
+tell I start, but
+fail The model is overloaded. Try again later.
+== crash
+tell I start, but
+crash The program ended for no good reason.
+== limit
+limit in 3h

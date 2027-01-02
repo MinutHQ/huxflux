@@ -1,0 +1,50 @@
+{
+  "data": {
+    "account": "first",
+    "active_at_ms": 1773568264000,
+    "activity": "idle",
+    "archived_at_ms": null,
+    "chosen_because": null,
+    "connection": null,
+    "doing": null,
+    "effort": null,
+    "harness": "scripted",
+    "id": "agt_000000000000000000000000000000ab",
+    "is_deleting": false,
+    "leads": false,
+    "line": "huxflux/clean-up-the-old-sync-code",
+    "machine": "mch_00000000000000000000000000000002",
+    "model": {
+      "name": "Small",
+      "value": "small"
+    },
+    "name": "Clean up the old sync code",
+    "name_source": "user",
+    "naming": {
+      "failure": null,
+      "requests": 0,
+      "tokens": 0
+    },
+    "pinned_at_ms": null,
+    "project": null,
+    "reading": {
+      "has_news": true,
+      "marked_unread": false,
+      "read_to": 0,
+      "unread": true
+    },
+    "repository": {
+      "id": "rep_00000000000000000000000000000004",
+      "name": "lantern-server"
+    },
+    "started_by": null,
+    "tokens": {
+      "cached": 0,
+      "new": 0
+    },
+    "usage_limit": null,
+    "waiting_messages": 0,
+    "workspace": "wsp_000000000000000000000000000000ac"
+  },
+  "seq": 1610
+}

@@ -1,0 +1,48 @@
+{
+  "data": [
+    {
+      "access": [
+        {
+          "browser_warning": null,
+          "level": "limited",
+          "problem": "This machine has no way to restrict programs that Huxflux knows.",
+          "runs_in": "machine",
+          "warning": null
+        },
+        {
+          "browser_warning": null,
+          "level": "full",
+          "problem": null,
+          "runs_in": "machine",
+          "warning": null
+        }
+      ],
+      "asleep": false,
+      "computer": "example:0000000000000000000000000000000000000000000000000000000000000000",
+      "connected": true,
+      "harnesses": [
+        {
+          "accounts": false,
+          "install": null,
+          "installed": true,
+          "name": "other",
+          "sign_in": null,
+          "title": "Other scripted agent"
+        },
+        {
+          "accounts": false,
+          "install": null,
+          "installed": true,
+          "name": "scripted",
+          "sign_in": null,
+          "title": "Scripted agent"
+        }
+      ],
+      "id": "mch_00000000000000000000000000000002",
+      "last_seen_at_ms": 1772434800000,
+      "name": "Studio computer",
+      "version": "0.0.0"
+    }
+  ],
+  "seq": 9
+}

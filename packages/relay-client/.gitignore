@@ -1,0 +1,3 @@
+wasm/*.wasm
+wasm/*.wasm.d.ts
+e2e/dist

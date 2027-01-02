@@ -1,0 +1,45 @@
+{
+  "data": {
+    "agents": [
+      "agt_000000000000000000000000000001f7",
+      "agt_000000000000000000000000000001f9"
+    ],
+    "busy_workers": [],
+    "choices": {
+      "allowed": null,
+      "default": null,
+      "note": null
+    },
+    "created_at_ms": 1773570544000,
+    "created_by": "user",
+    "gates": [],
+    "goal": "All buttons can be read aloud.",
+    "id": "prj_000000000000000000000000000001f6",
+    "leader": "agt_000000000000000000000000000001f7",
+    "lines": [
+      {
+        "line": "huxflux/accessible-buttons-01f6",
+        "machine": "mch_00000000000000000000000000000002",
+        "repository": "rep_00000000000000000000000000000003"
+      }
+    ],
+    "link": null,
+    "merges": [],
+    "name": "Accessible buttons",
+    "needs_attention": "goal_reached",
+    "pinned_at_ms": null,
+    "preset": null,
+    "proposal": null,
+    "proposed_at_ms": null,
+    "reached_at_ms": 1773570544000,
+    "state": "active",
+    "tokens": 800000,
+    "unread": true,
+    "used": {
+      "cached": 18000,
+      "new": 6000
+    },
+    "workers": 1
+  },
+  "seq": 1610
+}

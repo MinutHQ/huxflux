@@ -4,5 +4,8 @@
 export default [
   "apps/server/vitest.config.ts",
   "apps/proxy/vitest.config.ts",
+  "packages/artifact-editor/vitest.config.ts",
+  "packages/common-artifacts/vitest.config.ts",
+  "packages/relay-client/vitest.config.ts",
   "packages/shared/vitest.config.ts",
 ]

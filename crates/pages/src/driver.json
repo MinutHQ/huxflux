@@ -1,0 +1,52 @@
+{
+  "program": "agent-browser",
+  "install": "npm install -g agent-browser",
+  "browsers": [
+    "google-chrome-stable",
+    "google-chrome",
+    "chromium",
+    "~/.agent-browser/browsers/*/chrome",
+    "~/.agent-browser/browsers/*/*/chrome",
+    "~/.cache/ms-playwright/chromium-*/*/chrome"
+  ],
+  "install_browser": "agent-browser install",
+  "environment": {
+    "AGENT_BROWSER_EXECUTABLE_PATH": "{browser}",
+    "AGENT_BROWSER_PROXY": "{proxy}",
+    "AGENT_BROWSER_PROXY_BYPASS": "<-loopback>",
+    "AGENT_BROWSER_NO_WEBMCP": "1",
+    "AGENT_BROWSER_NO_VERSION_CHECK": "1",
+    "AGENT_BROWSER_STREAM_PORT": "47200",
+    "AGENT_BROWSER_STREAM_QUALITY": "50",
+    "AGENT_BROWSER_STREAM_MAX_WIDTH": "1280",
+    "AGENT_BROWSER_STREAM_MAX_HEIGHT": "1280"
+  },
+  "stream": { "port": 47200, "path": "/?pacing=ack&maxFps=10" },
+  "commands": {
+    "open": [["{driver}", "open", "{1}"]],
+    "back": [["{driver}", "back"]],
+    "reload": [["{driver}", "reload"]],
+    "look": [["{driver}", "snapshot", "--compact"]],
+    "click": [["{driver}", "click", "@e{1}"]],
+    "type": [["{driver}", "fill", "@e{1}", "--", "{2}"]],
+    "press": [["{driver}", "press", "{1}"]],
+    "choose": [["{driver}", "select", "@e{1}", "--", "{2}"]],
+    "wait": [["{driver}", "wait", "--text", "{1}", "--timeout", "20000"]],
+    "accept": [["{driver}", "dialog", "accept"]],
+    "dismiss": [["{driver}", "dialog", "dismiss"]],
+    "answer": [["{driver}", "dialog", "accept", "--", "{1}"]],
+    "dialog": [["{driver}", "dialog", "status", "--json"]],
+    "tabs": [["{driver}", "tab"]],
+    "tab": [["{driver}", "tab", "{1}"]],
+    "size": [["{driver}", "set", "viewport", "{1}", "{2}"]],
+    "screenshot": [["{driver}", "screenshot", "/tmp/page.png"], ["base64", "-w0", "/tmp/page.png"]],
+    "errors": [
+      ["{driver}", "errors"],
+      ["{driver}", "console"],
+      ["{driver}", "network", "requests", "--status", "400-599"],
+      ["{driver}", "errors", "--clear"],
+      ["{driver}", "console", "--clear"],
+      ["{driver}", "network", "requests", "--clear"]
+    ]
+  }
+}

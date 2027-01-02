@@ -66,7 +66,7 @@ struct ArtifactEditorView: View {
                 .symbolEffect(.pulse, isActive: isAgentWorking)
         }
         .disabled(isAgentWorking)
-        .help("A pretend agent changes this, while you go on writing")
+        .help("A pretend agent changes one thing after the other, while you go on writing")
     }
 
     private func letAgentEdit(_ session: EditorSession) async {
@@ -118,8 +118,8 @@ private struct VisitorsView: View {
                     .frame(width: 22, height: 22)
                     .background(Color(css: visitor.color) ?? .gray, in: .circle)
                     .overlay(Circle().strokeBorder(.background, lineWidth: 1.5))
-                    .help(visitor.name)
-                    .accessibilityLabel(visitor.name)
+                    .help("\(visitor.name), \(visitor.device)")
+                    .accessibilityLabel("\(visitor.name), \(visitor.device)")
             }
         }
         .padding(.trailing, 6)

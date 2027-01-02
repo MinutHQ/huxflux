@@ -59,21 +59,6 @@ struct EditorState: Decodable {
     var people: [Visitor] = []
 }
 
-extension EditorState {
-    private enum Key: CodingKey { case connected, unsent, canUndo, canRedo, version, people }
-
-    init(from decoder: Decoder) throws {
-        let values = try decoder.container(keyedBy: Key.self)
-        connected = try values.decode(Bool.self, forKey: .connected)
-        unsent = try values.decode(Bool.self, forKey: .unsent)
-        canUndo = try values.decode(Bool.self, forKey: .canUndo)
-        canRedo = try values.decode(Bool.self, forKey: .canRedo)
-        people = try values.decode([Visitor].self, forKey: .people)
-        // A server may count its versions or name them.
-        version = try (try? values.decode(Int.self, forKey: .version)).map(String.init) ?? values.decode(String.self, forKey: .version)
-    }
-}
-
 struct TextSelection: Decodable {
     let marks: [TextMark]
     let heading: Int

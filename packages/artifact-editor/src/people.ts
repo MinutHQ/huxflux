@@ -9,7 +9,9 @@ export function colorOf(editor: string): string {
 }
 
 /** An agent is never shown as the person that it works for. */
-export function nameOf({ by, device }: Person): string {
-  const name = by.agent ? by.agent.name : by.person?.name
-  return [name, device].filter(Boolean).join(" · ") || "Somebody"
+export function nameOf({ by }: Person): string {
+  return (by.agent ? by.agent.name : by.person?.name) || "Somebody"
 }
+
+/** What is next to somebody's cursor. One person can be there twice. */
+export const labelOf = (person: Person): string => [nameOf(person), person.device].filter(Boolean).join(" · ")

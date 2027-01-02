@@ -7,7 +7,7 @@ import type { LoroEventBatch } from "loro-crdt"
 
 import type { Action, Person, TextSelection } from "../messages"
 import type { Session } from "../session"
-import { act } from "./actions"
+import { act, firstPlace } from "./actions"
 import { asText, binding, show } from "./binding"
 import { cursorOf, cursors, showPeople } from "./cursors"
 import { Places } from "./places"
@@ -54,7 +54,8 @@ export class MarkdownView {
       binding(session, this.places),
       this.watch(),
     ]
-    this.view = new EditorView({ parent, state: EditorState.create({ doc: asText(this.places.shown), extensions }) })
+    const state = EditorState.create({ doc: asText(this.places.shown), extensions })
+    this.view = new EditorView({ parent, state: state.update({ selection: { anchor: firstPlace(state) } }).state })
     host.selected(selectionOf(this.view.state))
   }
 

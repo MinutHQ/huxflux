@@ -2,7 +2,7 @@ import { Cursor, type TreeID } from "loro-crdt"
 
 import { fromBase64, toBase64 } from "../base64"
 import type { Person } from "../messages"
-import { colorOf, nameOf } from "../people"
+import { colorOf, labelOf } from "../people"
 import type { Session } from "../session"
 import type { Selected } from "./leaf"
 import type { Mark } from "./overlay"
@@ -38,7 +38,7 @@ export function marksOf(session: Session, screen: Screen, people: Person[]): Mar
     const found = person.cursor ? read(session, person.cursor) : null
     const shown = found && screen.get(found.id)
     if (!shown?.element?.isConnected) return []
-    const mark = { name: nameOf(person), color: colorOf(person.editor) }
+    const mark = { name: labelOf(person), color: colorOf(person.editor) }
     if (!found?.selected || !shown.leaf) return [{ ...mark, boxes: [shown.element.getBoundingClientRect()], caret: null }]
     const { anchor, head } = found.selected
     const caret = shown.leaf.boxes({ anchor: head, head }).at(-1) ?? null

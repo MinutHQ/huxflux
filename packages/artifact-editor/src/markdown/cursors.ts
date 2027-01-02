@@ -4,7 +4,7 @@ import { Cursor } from "loro-crdt"
 
 import { fromBase64, toBase64 } from "../base64"
 import type { Person } from "../messages"
-import { colorOf, nameOf } from "../people"
+import { colorOf, labelOf } from "../people"
 import type { Session } from "../session"
 import type { Places } from "./places"
 
@@ -85,7 +85,7 @@ export function showPeople(view: EditorView, session: Session, places: Places, p
       const attributes = { style: `background-color: color-mix(in srgb, ${color} 25%, transparent)` }
       marks.push(Decoration.mark({ attributes }).range(Math.min(anchor, head), Math.max(anchor, head)))
     }
-    marks.push(Decoration.widget({ widget: new Caret(nameOf(person), color), side: 1 }).range(head))
+    marks.push(Decoration.widget({ widget: new Caret(labelOf(person), color), side: 1 }).range(head))
   }
   view.dispatch({ effects: setCursors.of(Decoration.set(marks, true)) })
 }

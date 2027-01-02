@@ -5,6 +5,9 @@ import { chromium, type Browser, type FrameLocator, type Page } from "playwright
 import { afterAll, beforeAll, expect, test } from "vitest"
 import { createServer as createPages, type ViteDevServer } from "vite"
 
+/** On a Mac, the key End only scrolls. */
+const END = process.platform === "darwin" ? "Meta+ArrowRight" : "End"
+
 let browser: Browser
 let pages: ViteDevServer
 let outside: Server
@@ -79,7 +82,7 @@ const button = ({ page }: Window, name: string) => page.getByRole("button", { na
 /** Puts the cursor behind these words, which are the last ones of a block. */
 async function clickEnd({ page, one }: Window, words: string): Promise<void> {
   await one.getByText(words).first().click()
-  await press(page, "End")
+  await press(page, END)
 }
 
 test("only what was typed is different in the file", async () => {
@@ -92,7 +95,7 @@ test("only what was typed is different in the file", async () => {
   await expect.poll(text).toBe(end)
   await expect.poll(() => other.locator("p").last().textContent()).toBe("The end. Or <b> & not")
   await one.getByText("three").click()
-  await press(page, "End")
+  await press(page, END)
   await page.keyboard.type("!")
   await press(page, "Home", "Delete")
   await expect.poll(text).toBe(end.replace("One &lt;", "ne &lt;").replace("three", "three!"))
@@ -107,7 +110,7 @@ test("a new line, and two lines that become one", async () => {
   const both = await open()
   const { page, one, text } = both
   await one.getByText("five").click()
-  await press(page, "End", ...Array<string>(5).fill("ArrowLeft"))
+  await press(page, END, ...Array<string>(5).fill("ArrowLeft"))
   await press(page, "Enter")
   await page.keyboard.type("x")
   await expect.poll(text).toBe(PAGE.replace("Four <b>five</b> six</p>", "Four <b>fiv</b></p>\n    <p class=x><b>xe</b> six</p>"))
@@ -183,7 +186,7 @@ test("blocks are moved by dragging, while somebody else writes in them", async (
   await expect.poll(text).toBe(moved)
   await expect.poll(() => other.locator("section p").count()).toBe(3)
   // The cursor is still in it.
-  await press(page, "End")
+  await press(page, END)
   await page.keyboard.type(" Now.")
   await expect.poll(text).toBe(moved.replace("The end.", "The end. Now."))
   // An item only fits into a list.
@@ -246,7 +249,7 @@ test("undo only takes back what one did, also a removed block", async () => {
   await button(both, "Remove").click()
   await expect.poll(() => other.locator("section").count()).toBe(0)
   await other.getByText("The end.").click()
-  await press(page, "End")
+  await press(page, END)
   await page.keyboard.type(" Yes.")
   await button(both, "Undo").click()
   await expect.poll(text).toBe(PAGE.replace("The end.", "The end. Yes."))
@@ -404,7 +407,7 @@ test("a page with 5,000 elements stays fast", async () => {
   const opened = performance.now() - begun
   const { page, one, text } = both
   await one.getByText("Some words for").first().click()
-  await press(page, "End")
+  await press(page, END)
   const times = await page.evaluate(async () => {
     const frames = Array.from(document.querySelectorAll<HTMLIFrameElement>("iframe.editor-page"), (frame) => frame.contentDocument!)
     const times: number[] = []

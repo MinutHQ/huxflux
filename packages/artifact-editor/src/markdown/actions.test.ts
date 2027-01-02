@@ -4,7 +4,7 @@ import { GFM } from "@lezer/markdown"
 import { expect, test } from "vitest"
 
 import type { Action } from "../messages"
-import { changeFor } from "./actions"
+import { changeFor, firstPlace } from "./actions"
 import { selectionOf } from "./selection"
 
 /** `|` is where the cursor is. Two are the ends of a selection. */
@@ -29,6 +29,9 @@ test.each<[string, Action, string]>([
   ["a **wo|rd** here", { name: "bold" }, "a word here"],
   ["a ~~wo|rd~~ here", { name: "strike" }, "a word here"],
   ["wo|rd", { name: "code" }, "`word`"],
+  ["|# title", { name: "bold" }, "# **title**"],
+  ["|# title|", { name: "italic" }, "# *title*"],
+  ["|- [ ] one", { name: "bold" }, "- [ ] **one**"],
   ["tit|le\ntext", { name: "heading", level: 2 }, "## title\ntext"],
   ["### tit|le", { name: "heading", level: 1 }, "# title"],
   ["# tit|le", { name: "heading", level: 0 }, "title"],
@@ -42,6 +45,19 @@ test.each<[string, Action, string]>([
   ["the [m|ap](https://a.b)", { name: "link", url: "" }, "the map"],
 ])("%j and %j", (before, action, expected) => {
   expect(after(before, action)).toBe(expected)
+})
+
+test.each([
+  ["# Title", 2],
+  ["### Title", 4],
+  ["- [x] done", 6],
+  ["> quoted", 2],
+  ["> ## Both", 5],
+  ["words", 0],
+  ["#no title", 0],
+  ["", 0],
+])("the cursor is first behind the signs of %j", (text, place) => {
+  expect(firstPlace(state(`|${text}\nmore`))).toBe(place)
 })
 
 test.each(["javascript:alert(1)", " java\nscript:alert(1)", "data:text/html,x", "vbscript:x", "file:///etc/passwd"])(

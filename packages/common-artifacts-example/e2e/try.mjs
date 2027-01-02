@@ -29,6 +29,8 @@ const until = async (read, wanted, what) => {
   }
   assert.fail(`${what}: ${await read()}`)
 }
+/** On a Mac, the key End only scrolls. */
+const END = process.platform === "darwin" ? "Meta+ArrowRight" : "End"
 const button = (page, name) => page.getByRole("button", { name, exact: true })
 
 try {
@@ -37,11 +39,11 @@ try {
   for (const page of [ada, grace]) await page.getByRole("button", { name: /Autumn trip/ }).click()
   const text = (page) => () => page.locator(".cm-content").innerText()
   await ada.getByText("We leave on").click()
-  await ada.keyboard.press("End")
+  await ada.keyboard.press(END)
   await ada.keyboard.type(" Ada writes this.")
   await until(text(grace), (now) => now.includes("Ada writes this."), "Grace sees what Ada writes")
   await grace.getByText("The boat goes only once").click()
-  await grace.keyboard.press("End")
+  await grace.keyboard.press(END)
   await button(grace, "Bold").click()
   await grace.keyboard.type("Grace too.")
   await until(text(ada), (now) => now.includes("Grace too."), "Ada sees what Grace writes")
@@ -59,7 +61,7 @@ try {
   const frame = ada.frameLocator(".canvas iframe")
   const other = grace.frameLocator(".canvas iframe")
   await frame.getByRole("heading", { level: 1 }).click()
-  await ada.keyboard.press("End")
+  await ada.keyboard.press(END)
   await ada.keyboard.type(", again")
   await other.getByText("The cabin by the lake, again").waitFor()
   await ada.getByLabel("Size").fill("60")

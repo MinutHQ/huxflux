@@ -9,6 +9,17 @@ import { MARKS, around, selectionOf } from "./selection"
 type Mark = TextSelection["marks"][number]
 type List = NonNullable<TextSelection["list"]>
 
+/** Everything that makes a line a heading, quote or list. */
+const SIGNS = /^(?:\s{0,3}>\s?)*(?:\s{0,3}#{1,6}[ \t]+|\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?/
+
+/** Where the first words begin. Signs in front of them can be hidden, so nobody would expect to write there. */
+export const firstPlace = (state: EditorState): number => behindSigns(state, 0)
+
+function behindSigns(state: EditorState, at: number): number {
+  const { from, text } = state.doc.lineAt(at)
+  return Math.max(at, from + (SIGNS.exec(text)?.[0].length ?? 0))
+}
+
 const START = /^(\s*)((?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?)?/
 
 export function act(view: EditorView, session: Session, action: Action): void {
@@ -55,7 +66,8 @@ export function changeFor(state: EditorState, action: Action): TransactionSpec |
 
 function mark(state: EditorState, name: Mark): TransactionSpec {
   const { node: wanted, sign } = MARKS[name]
-  const { from, to } = state.selection.main
+  const from = behindSigns(state, state.selection.main.from)
+  const to = Math.max(from, state.selection.main.to)
   const marked = around(state, from, to).find((node) => node.name === wanted)
   if (marked) {
     const first = marked.firstChild

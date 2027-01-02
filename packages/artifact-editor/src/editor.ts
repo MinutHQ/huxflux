@@ -130,7 +130,7 @@ export class ArtifactEditor {
       unsent,
       canUndo: undoManager?.canUndo() ?? false,
       canRedo: undoManager?.canRedo() ?? false,
-      version,
+      version: String(version),
       people: people.map((one) => {
         return { editor: one.editor, name: nameOf(one), device: one.device, color: colorOf(one.editor) }
       }),

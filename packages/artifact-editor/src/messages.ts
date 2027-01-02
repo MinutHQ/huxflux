@@ -11,7 +11,7 @@ export interface Person {
   cursor?: string | null | undefined
 }
 
-/** A number, or any other text that the server uses for it. */
+/** What a server may send: a number, or a text. The editor itself always says it as text. */
 export type Version = number | string
 
 /** The first event of `GET /v1/artifacts/{id}/editing`. */
@@ -140,8 +140,8 @@ export type Report =
       unsent: boolean
       canUndo: boolean
       canRedo: boolean
-      /** The version of the artifact that was saved last. */
-      version: Version
+      /** The version of the artifact that was saved last, always as text. Empty until the document is open. */
+      version: string
       people: Array<{ editor: string; name: string; device: string; color: string }>
     }
   /** Replace what you kept before for this editor, or forget it with `null`. */

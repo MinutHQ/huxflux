@@ -27,7 +27,7 @@ export class EditingConnection {
   private isEnded = false
   private drafts: Drafts | null
   private files: ArtifactFiles
-  private version: Version = 0
+  private version: Version = ""
 
   constructor(
     private hub: EditingAddress,

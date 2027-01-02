@@ -66,6 +66,12 @@ async function pasteHtml(page: Page, html: string, plain: string): Promise<void>
   )
 }
 
+test("a button works before anybody has clicked", async () => {
+  const { page, text } = await open("# Plan\n\nMonday.\n")
+  await page.getByRole("button", { name: "Bold" }).first().click()
+  await expect.poll(text).toBe("# **Plan**\n\nMonday.\n")
+})
+
 test("what one types is in the other, and undo takes back only what one did", async () => {
   const { page, one, other, text } = await open("# Plan\n\nMonday.\n")
   await one.getByText("Monday.").click()

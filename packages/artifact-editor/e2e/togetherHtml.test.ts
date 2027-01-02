@@ -1,6 +1,9 @@
 import { chromium, type Browser, type BrowserContext, type FrameLocator, type Page } from "playwright"
 import { afterAll, beforeAll, expect, test } from "vitest"
 
+/** On a Mac, the key End only scrolls. */
+const END = process.platform === "darwin" ? "Meta+ArrowRight" : "End"
+
 import { PAGE, cabinFiles } from "../pages/cabin"
 import { tryIt, type Trying } from "./trying"
 
@@ -34,7 +37,7 @@ async function open(name: string): Promise<Window> {
 
 async function write({ page, frame }: Window, after: string, words: string): Promise<void> {
   await frame.getByText(after).first().click()
-  await page.keyboard.press("End")
+  await page.keyboard.press(END)
   await page.keyboard.type(words)
 }
 

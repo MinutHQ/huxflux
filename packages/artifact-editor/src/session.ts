@@ -31,7 +31,7 @@ export class Session {
   doc = new LoroDoc()
   undoManager: UndoManager | null = null
   people: Person[] = []
-  version: Version = 0
+  version: Version = ""
   connected = false
   private opened: Opened | null = null
   /** What of the user's own changes the hub has. */

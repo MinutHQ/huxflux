@@ -43,7 +43,7 @@ async fn everything_can_be_done_over_http() {
 
     client.post(&path("/settings"), &json!({ "settings": { "mode": "plan", "model": "large" } })).await;
     client.post(&path("/settings"), &json!({ "settings": { "model": null } })).await;
-    let settings = json!({ "chosen": { "mode": "plan" }, "offered": null, "offered_to_another": false });
+    let settings = json!({ "chosen": { "mode": "plan" }, "offered": null, "offered_to_another": false, "known": { "plan": null, "fast": null } });
     assert_eq!(client.get(&path("/settings")).await.1, settings);
 
     client.post(&path("/name"), &json!({ "name": "Mine" })).await;

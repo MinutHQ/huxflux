@@ -4658,6 +4658,66 @@
         }
       }
     },
+    "/v1/favourite-models": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Get the models that the user wants to find first. Load them again after `favourite_models.changed`.",
+        "operationId": "get_favourites",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_FavouriteModels"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Choose them, in this order. What you leave out is removed.",
+        "operationId": "change_favourites",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FavouriteModels"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/files/{hash}": {
       "get": {
         "tags": [
@@ -4770,6 +4830,55 @@
         ],
         "responses": {
           "204": {},
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/harness-settings": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "The models, effort, modes and switches that a new agent would probably have.",
+        "description": "This is what the last agent with this harness listed, so it can be old. Nothing is started to find out.",
+        "operationId": "before_it_starts",
+        "parameters": [
+          {
+            "name": "harness",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "machine",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MachineId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_HarnessSettings"
+                }
+              }
+            }
+          },
           "default": {
             "description": "An error, with a code that doesn't change",
             "content": {
@@ -17884,6 +17993,55 @@
           }
         }
       },
+      "FavouriteModel": {
+        "type": "object",
+        "required": [
+          "harness",
+          "model"
+        ],
+        "properties": {
+          "harness": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string",
+            "description": "The value of the harness's setting for the model. It can be gone by now: then don't show it, and keep it."
+          }
+        }
+      },
+      "FavouriteModels": {
+        "type": "object",
+        "description": "In the user's order.",
+        "required": [
+          "models"
+        ],
+        "properties": {
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FavouriteModel"
+            }
+          }
+        }
+      },
+      "FavouriteModelsChangedEvent": {
+        "type": "object",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/FavouriteModels"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "favourite_models.changed"
+            ]
+          }
+        }
+      },
       "FetchId": {
         "type": "string",
         "pattern": "^fch_[0-9a-f]{32}$"
@@ -18380,6 +18538,36 @@
             }
           }
         ]
+      },
+      "HarnessSettings": {
+        "type": "object",
+        "description": "What is known of a harness before an agent runs.",
+        "required": [
+          "harness",
+          "known"
+        ],
+        "properties": {
+          "from": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OfferedFrom",
+                "description": "Missing if `offered` is."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "harness": {
+            "type": "string"
+          },
+          "known": {
+            "$ref": "#/components/schemas/KnownSettings"
+          },
+          "offered": {
+            "description": "As in the settings of an agent. `currentValue` is from that other agent, so don't show it as chosen. Missing if\nno agent has used this harness yet: then start the chat without a choice, or with a model that the user types."
+          }
+        }
       },
       "HarnessSignIn": {
         "type": "object",
@@ -19081,6 +19269,9 @@
             "$ref": "#/components/schemas/EntryTextEvent"
           },
           {
+            "$ref": "#/components/schemas/FavouriteModelsChangedEvent"
+          },
+          {
             "$ref": "#/components/schemas/GrantRecordedEvent"
           },
           {
@@ -19479,6 +19670,7 @@
             "entry.added": "#/components/schemas/EntryAddedEvent",
             "entry.changed": "#/components/schemas/EntryChangedEvent",
             "entry.text": "#/components/schemas/EntryTextEvent",
+            "favourite_models.changed": "#/components/schemas/FavouriteModelsChangedEvent",
             "grant.recorded": "#/components/schemas/GrantRecordedEvent",
             "grant.revoked": "#/components/schemas/GrantRevokedEvent",
             "import.changed": "#/components/schemas/ImportChangedEvent",
@@ -19656,6 +19848,52 @@
           "mapping": {
             "form": "#/components/schemas/FormQuestion",
             "permission": "#/components/schemas/PermissionQuestion"
+          }
+        }
+      },
+      "KnownSetting": {
+        "type": "object",
+        "description": "Choose it like any other setting.",
+        "required": [
+          "setting",
+          "on"
+        ],
+        "properties": {
+          "off": {
+            "description": "Missing if many values are not this one, such as all other modes. Then go back to what it was before."
+          },
+          "on": {},
+          "setting": {
+            "type": "string",
+            "description": "The ID of the setting."
+          }
+        }
+      },
+      "KnownSettings": {
+        "type": "object",
+        "description": "Settings with the same meaning in every harness, whatever it calls them. So nobody has to guess from names.",
+        "properties": {
+          "fast": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KnownSetting",
+                "description": "Faster answers, which use up more."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/KnownSetting",
+                "description": "The agent makes a plan before it changes anything."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -23162,6 +23400,13 @@
             ]
           }
         }
+      },
+      "OfferedFrom": {
+        "type": "string",
+        "enum": [
+          "machine",
+          "another_machine"
+        ]
       },
       "OpenPort": {
         "type": "object",
@@ -29045,7 +29290,8 @@
         "type": "object",
         "required": [
           "chosen",
-          "offered_to_another"
+          "offered_to_another",
+          "known"
         ],
         "properties": {
           "chosen": {
@@ -29055,6 +29301,9 @@
             "propertyNames": {
               "type": "string"
             }
+          },
+          "known": {
+            "$ref": "#/components/schemas/KnownSettings"
           },
           "offered": {
             "description": "What there is to choose, as the harness lists it: the `configOptions` of the Agent Client Protocol.\n`currentValue` is what applies now. Missing if this isn't known yet."
@@ -30031,6 +30280,83 @@
           }
         }
       },
+      "Snapshot_FavouriteModels": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "In the user's order.",
+            "required": [
+              "models"
+            ],
+            "properties": {
+              "models": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/FavouriteModel"
+                }
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_HarnessSettings": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What is known of a harness before an agent runs.",
+            "required": [
+              "harness",
+              "known"
+            ],
+            "properties": {
+              "from": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/OfferedFrom",
+                    "description": "Missing if `offered` is."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "harness": {
+                "type": "string"
+              },
+              "known": {
+                "$ref": "#/components/schemas/KnownSettings"
+              },
+              "offered": {
+                "description": "As in the settings of an agent. `currentValue` is from that other agent, so don't show it as chosen. Missing if\nno agent has used this harness yet: then start the chat without a choice, or with a model that the user types."
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
       "Snapshot_Naming": {
         "type": "object",
         "description": "Follow the events after `seq` to keep `data` up to date.",
@@ -30977,7 +31303,8 @@
             "type": "object",
             "required": [
               "chosen",
-              "offered_to_another"
+              "offered_to_another",
+              "known"
             ],
             "properties": {
               "chosen": {
@@ -30987,6 +31314,9 @@
                 "propertyNames": {
                   "type": "string"
                 }
+              },
+              "known": {
+                "$ref": "#/components/schemas/KnownSettings"
               },
               "offered": {
                 "description": "What there is to choose, as the harness lists it: the `configOptions` of the Agent Client Protocol.\n`currentValue` is what applies now. Missing if this isn't known yet."

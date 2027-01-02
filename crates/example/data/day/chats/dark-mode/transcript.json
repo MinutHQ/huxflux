@@ -259,7 +259,7 @@
       "turn": "trn_00000000000000000000000000000022"
     },
     {
-      "at_ms": 1773558780000,
+      "at_ms": 1773558420000,
       "content": {
         "text": "This is how it looks now. The night is a dark blue, as in your picture."
       },
@@ -271,7 +271,7 @@
       "turn": "trn_0000000000000000000000000000001c"
     },
     {
-      "at_ms": 1773558780000,
+      "at_ms": 1773558420000,
       "content": {
         "file": {
           "hash": "10a12b45a73d989d3ec4ff1b60886cfd3957c37476b9468a58a7f44b57b1770f",
@@ -291,7 +291,7 @@
       "turn": "trn_0000000000000000000000000000001c"
     },
     {
-      "at_ms": 1773558780000,
+      "at_ms": 1773558420000,
       "content": {
         "content": [
           {
@@ -309,7 +309,7 @@
         "title": "Edit src/night.rs",
         "toolCallId": "call-23"
       },
-      "ended_at_ms": 1773558780000,
+      "ended_at_ms": 1773558420000,
       "id": "ent_0000000000000000000000000000001e",
       "kind": "tool_call",
       "position": 38,
@@ -317,7 +317,7 @@
       "turn": "trn_0000000000000000000000000000001c"
     },
     {
-      "at_ms": 1773558780000,
+      "at_ms": 1773558420000,
       "content": {
         "text": "The sky in the picture is blue and not black."
       },
@@ -329,7 +329,7 @@
       "turn": "trn_0000000000000000000000000000001c"
     },
     {
-      "at_ms": 1773558780000,
+      "at_ms": 1773558420000,
       "content": {
         "about": null,
         "approval": null,
@@ -358,7 +358,7 @@
       "turn": "trn_0000000000000000000000000000001c"
     },
     {
-      "at_ms": 1773558420000,
+      "at_ms": 1773558240000,
       "content": {
         "text": "Done. The map now gets darker together with the rest of the app."
       },
@@ -370,7 +370,7 @@
       "turn": "trn_00000000000000000000000000000013"
     },
     {
-      "at_ms": 1773558420000,
+      "at_ms": 1773558240000,
       "content": {
         "content": [
           {
@@ -393,7 +393,7 @@
         "title": "ls src",
         "toolCallId": "call-18"
       },
-      "ended_at_ms": 1773558420000,
+      "ended_at_ms": 1773558240000,
       "id": "ent_00000000000000000000000000000019",
       "kind": "tool_call",
       "position": 33,
@@ -401,7 +401,7 @@
       "turn": "trn_00000000000000000000000000000013"
     },
     {
-      "at_ms": 1773558420000,
+      "at_ms": 1773558240000,
       "content": {
         "content": [
           {
@@ -419,7 +419,7 @@
         "title": "Edit src/night.rs",
         "toolCallId": "call-17"
       },
-      "ended_at_ms": 1773558420000,
+      "ended_at_ms": 1773558240000,
       "id": "ent_00000000000000000000000000000018",
       "kind": "tool_call",
       "position": 31,
@@ -427,7 +427,7 @@
       "turn": "trn_00000000000000000000000000000013"
     },
     {
-      "at_ms": 1773558420000,
+      "at_ms": 1773558240000,
       "content": {
         "text": "There is no night mode for the map yet, so I add one."
       },
@@ -439,7 +439,7 @@
       "turn": "trn_00000000000000000000000000000013"
     },
     {
-      "at_ms": 1773558420000,
+      "at_ms": 1773558240000,
       "content": {
         "content": [
           {
@@ -462,7 +462,7 @@
         "title": "grep -n \"night\" src/map.rs",
         "toolCallId": "call-15"
       },
-      "ended_at_ms": 1773558420000,
+      "ended_at_ms": 1773558240000,
       "id": "ent_00000000000000000000000000000016",
       "kind": "tool_call",
       "position": 28,
@@ -470,7 +470,7 @@
       "turn": "trn_00000000000000000000000000000013"
     },
     {
-      "at_ms": 1773558420000,
+      "at_ms": 1773558240000,
       "content": {
         "content": [
           {
@@ -489,7 +489,7 @@
         "title": "Read src/map.rs",
         "toolCallId": "call-14"
       },
-      "ended_at_ms": 1773558420000,
+      "ended_at_ms": 1773558240000,
       "id": "ent_00000000000000000000000000000015",
       "kind": "tool_call",
       "position": 26,
@@ -497,7 +497,7 @@
       "turn": "trn_00000000000000000000000000000013"
     },
     {
-      "at_ms": 1773558420000,
+      "at_ms": 1773558240000,
       "content": {
         "text": "The tiles are pictures, so a filter is the simplest way."
       },
@@ -509,7 +509,7 @@
       "turn": "trn_00000000000000000000000000000013"
     },
     {
-      "at_ms": 1773558420000,
+      "at_ms": 1773558240000,
       "content": {
         "about": null,
         "approval": null,

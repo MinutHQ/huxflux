@@ -117,6 +117,21 @@ pub(crate) fn offered(connection: &Connection, agent: AgentId, harness: &str) ->
     Ok(one(connection, sql, [&agent.to_string(), harness], row)?.flatten())
 }
 
+/// From any machine if nobody has used it on this one, which is `false`.
+pub(crate) fn offered_anywhere(
+    connection: &Connection,
+    machine: MachineId,
+    harness: &str,
+) -> Result<Option<(Value, bool)>> {
+    let sql = "SELECT h.offered_settings, a.machine = ?1 AS is_here
+               FROM agents_harnesses h JOIN agents a ON a.id = h.agent
+               WHERE h.harness = ?2 AND h.offered_settings IS NOT NULL
+               ORDER BY is_here DESC, a.id DESC LIMIT 1";
+    let row = |row: &Row<'_>| Ok((json(row, "offered_settings")?, row.get("is_here")?));
+    let found: Option<(Option<Value>, bool)> = one(connection, sql, [&machine.to_string(), harness], row)?;
+    Ok(found.and_then(|(offered, is_here)| Some((offered?, is_here))))
+}
+
 /// The same from the newest agent that used this harness on this machine.
 pub(crate) fn offered_to_others(
     connection: &Connection,

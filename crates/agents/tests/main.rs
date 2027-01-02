@@ -49,6 +49,7 @@ mod restore_agent;
 mod send_message;
 mod set_archiving;
 mod set_choices;
+mod set_favourite_models;
 mod set_limits;
 mod set_naming;
 mod set_new_chats;

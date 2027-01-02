@@ -31,6 +31,9 @@ mod agents_earlier;
 mod agents_earlier_store;
 mod agents_entry_store;
 mod agents_events;
+mod agents_favourites;
+mod agents_favourites_http;
+mod agents_favourites_store;
 mod agents_files;
 mod agents_files_store;
 mod agents_flow;
@@ -49,6 +52,8 @@ mod agents_naming;
 mod agents_naming_flow;
 mod agents_naming_http;
 mod agents_naming_store;
+mod agents_offered;
+mod agents_offered_http;
 mod agents_offers;
 mod agents_queries;
 mod agents_reactions;
@@ -116,6 +121,7 @@ mod commands {
     pub(crate) mod send_message;
     pub(crate) mod set_archiving;
     pub(crate) mod set_choices;
+    pub(crate) mod set_favourite_models;
     pub(crate) mod set_limits;
     pub(crate) mod set_naming;
     pub(crate) mod set_new_chats;
@@ -137,6 +143,7 @@ pub use agents_doing::Doing;
 pub use agents_doing_service::DoingService;
 pub use agents_earlier::{EarlierAgent, EarlierMessage, EarlierSession, EarlierTurn, Happened};
 pub use agents_events::AgentEvent;
+pub use agents_favourites::{FavouriteModel, FavouriteModels, favourite_models};
 pub use agents_http::{machine_routes, routes};
 pub use agents_in_use::InUse;
 pub use agents_limits::{Limits, Tokens, busy_workers, check_room, limits, tokens_of_project};
@@ -146,6 +153,7 @@ pub use agents_model::{
 };
 pub use agents_moving::leave_machine;
 pub use agents_naming::{NameSource, NamedBy, Naming, NamingUse};
+pub use agents_offered::{HarnessSettings, KnownSetting, KnownSettings, OfferedFrom, harness_settings};
 pub use agents_offers::{check_planned, choice_for, choices, choices_in, offers};
 pub use agents_queries::{
     accounts_at_limit, agent, agent_in, agents, agents_at_work, agents_in_list, context, files, had_turn,
@@ -203,6 +211,7 @@ pub use commands::{
     send_message::send_message,
     set_archiving::{change_archiving, set_archiving},
     set_choices::set_choices,
+    set_favourite_models::set_favourite_models,
     set_limits::set_limits,
     set_naming::set_naming,
     set_new_chats::set_new_chats,
@@ -361,5 +370,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "agents",
         version: 30,
         sql: include_str!("../migrations/0030_entry_ends.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "agents",
+        version: 31,
+        sql: include_str!("../migrations/0031_favourites.sql"),
     },
 ];

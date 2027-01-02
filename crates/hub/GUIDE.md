@@ -94,6 +94,14 @@ ask -X PUT "$HUB/v1/new-chats" --json '{"harness": "scripted", "settings": {"mod
 
 `POST /v1/agents` without a `harness` uses them. Settings that it names win, and the others come from the defaults. Without a default, the answer is `no_harness`. Accounts have defaults of their own, per machine, repository and project, in `/v1/default-accounts`.
 
+For what there is to choose, ask `GET /v1/harness-settings?harness=&machine=`. It has the models, effort, modes and switches as the last agent with this harness listed them, so nothing has to run.
+
+- **`known`** says which setting means the plan mode and which the fast mode, with the values for on and off. Each harness has its own names for them.
+- **`from` is `another_machine`** if nobody has used the harness on this one yet. The models can differ there.
+- **`offered` is `null`** if nobody has used it anywhere. Start the chat with the harness's own default, or with what the user types: `settings` also takes `model`, `thought_level` and `mode`, and the machine checks them.
+
+`GET` and `PUT /v1/favourite-models` keep the models that the user wants to find first, in their order and on every device.
+
 To let the user choose where the work starts, list the branches with `GET /v1/repositories/{id}/lines`, and send the chosen one as `base`. For a repository that isn't added yet, `GET /v1/lines?machine=&folder=` or `?url=` lists them, and `POST /v1/repositories` takes the `base` too.
 
 ## Send a message, and not twice

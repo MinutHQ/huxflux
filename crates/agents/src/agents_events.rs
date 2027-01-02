@@ -14,6 +14,7 @@ use crate::{
     agents_choices::Choices,
     agents_defaults::NewChats,
     agents_doing::Doing,
+    agents_favourites::FavouriteModels,
     agents_model::{AgentFile, ChatTurn, Entry, Message, MessageState, Question},
     agents_naming::{NameSource, Naming},
     agents_reading::Reading,
@@ -162,6 +163,8 @@ pub enum AgentEvent {
     /// What the user's new chats start with.
     #[serde(rename = "new_chats.changed")]
     NewChatsChanged(NewChats),
+    #[serde(rename = "favourite_models.changed")]
+    FavouriteModelsChanged(FavouriteModels),
     /// What happens by itself when a chat is done.
     #[serde(rename = "archiving.changed")]
     ArchivingChanged(Archiving),

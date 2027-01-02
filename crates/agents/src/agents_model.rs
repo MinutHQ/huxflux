@@ -18,6 +18,7 @@ use crate::{
     agents_in_use::InUse,
     agents_limits::Tokens,
     agents_naming::{NameSource, NamingUse},
+    agents_offered::KnownSettings,
     agents_reading::Reading,
     agents_seat::Seat,
     agents_turn::TurnState,
@@ -129,6 +130,7 @@ pub struct Settings {
     pub offered: Option<Value>,
     /// The agent hasn't started yet, so `offered` is from another agent with the same harness and machine.
     pub offered_to_another: bool,
+    pub known: KnownSettings,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, ToSchema)]

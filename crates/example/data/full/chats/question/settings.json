@@ -1,6 +1,10 @@
 {
   "data": {
     "chosen": {},
+    "known": {
+      "fast": null,
+      "plan": null
+    },
     "offered": [
       {
         "category": "mode",

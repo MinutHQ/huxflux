@@ -3,8 +3,10 @@ use std::collections::BTreeMap;
 use crate::support::{
     as_agent, create, end, hub, lead, new_agent, next_start, ready_agent, say, working_agent,
 };
-use huxflux_agents::{NewAgent, Settings, create_agent, set_settings, settings};
-use huxflux_kernel::AgentId;
+use huxflux_agents::{
+    KnownSettings, NewAgent, OfferedFrom, Settings, create_agent, harness_settings, set_settings, settings,
+};
+use huxflux_kernel::{AgentId, MachineId};
 use huxflux_policy::Caller;
 use huxflux_protocol::{AGENT_SETTINGS, AgentSettings, Outcome, TurnStarted};
 use huxflux_testkit::Hub;
@@ -148,6 +150,31 @@ async fn what_there_is_to_choose_is_shown_before_the_first_turn() {
     let elsewhere = hub.pair().await;
     let third = create(&hub, Caller::User, elsewhere).await;
     assert_eq!(load(&hub, third).await.offered, None);
+}
+
+#[tokio::test]
+async fn a_page_for_a_new_agent_knows_what_others_were_offered() {
+    let hub = hub();
+    let of = async |machine: MachineId, harness: &'static str| {
+        hub.read(move |connection| harness_settings(connection, machine, harness)).await
+    };
+    let (agent, mut runner) = ready_agent(&hub).await;
+    let machine = crate::support::load(&hub, agent).await.machine;
+    let nothing = of(machine, "claude").await;
+    assert_eq!((nothing.offered, nothing.from, nothing.known), (None, None, KnownSettings::default()));
+
+    let mut settings = offer("small", "ask");
+    settings[1]["options"] = json!([{ "value": "ask" }, { "value": "plan" }]);
+    let said = AgentSettings { agent, harness: "claude".into(), settings: settings.clone() };
+    runner.say(AGENT_SETTINGS, &said).await;
+    let here = of(machine, "claude").await;
+    assert_eq!((here.offered.as_ref(), here.from), (Some(&settings), Some(OfferedFrom::Machine)));
+    assert_eq!(here.known.plan.as_ref().map(|plan| plan.setting.as_str()), Some("how"));
+    assert_eq!(load(&hub, agent).await.known, here.known);
+    assert_eq!(of(machine, "codex").await.offered, None);
+
+    let elsewhere = of(hub.pair().await, "claude").await;
+    assert_eq!((elsewhere.offered, elsewhere.from), (Some(settings), Some(OfferedFrom::AnotherMachine)));
 }
 
 #[tokio::test]

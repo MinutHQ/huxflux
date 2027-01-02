@@ -15,7 +15,7 @@ use crate::{
     sdk_copies::Sealed,
     sdk_events::Event,
     sdk_problem::{Failure, Problem, Result},
-    sdk_request::{PAGE, Request, Snapshot, ask, position},
+    sdk_request::{DOING, PAGE, Request, Snapshot, ask, position},
     sdk_timing::Timing,
     sdk_ways::Ways,
 };
@@ -158,8 +158,14 @@ impl Followed {
 
     fn apply(&self, now: &mut Now, event: &Event) {
         let Now { contents: Some(contents), pending, .. } = now else { return };
-        let is_entry = event.kind.starts_with("entry.");
-        let meaning = if is_entry { contents.hear(event, pending) } else { Meaning::Done };
+        let meaning = if event.kind.starts_with("entry.") {
+            contents.hear(event, pending)
+        } else {
+            if event.kind == DOING {
+                contents.hear_doing(event, pending);
+            }
+            Meaning::Done
+        };
         pending.state();
         let is_long = contents.items().len() > now.wanted + MOST_NEW;
         (now.seq, now.is_unsaved) = (event.seq, true);

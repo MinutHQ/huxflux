@@ -15,7 +15,7 @@
       {
         "at_risk": null,
         "ends_at_ms": 1772448304000,
-        "id": "sbx_0000000000000000000000000000025d",
+        "id": "sbx_00000000000000000000000000000261",
         "image": "lantern",
         "is_running": true,
         "is_saved": false,
@@ -23,7 +23,7 @@
         "kind": "example",
         "left_ms": null,
         "level": "limited",
-        "machine": "mch_0000000000000000000000000000025e",
+        "machine": "mch_00000000000000000000000000000262",
         "minutes": 8,
         "name": "Test machine",
         "pause_minutes": null,
@@ -54,5 +54,5 @@
       }
     ]
   },
-  "seq": 1521
+  "seq": 1556
 }

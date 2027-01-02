@@ -14,6 +14,9 @@ pub(crate) const PAGE: usize = 50;
 /// After these, a chat can have other entries than before.
 const NEW_ENTRIES: [&str; 2] = ["agent.moved", "agent.version_changed"];
 
+/// It comes often, and has all that changes in a list of agents.
+pub(crate) const DOING: &str = "agent.doing_changed";
+
 pub(crate) struct Request {
     pub(crate) path: String,
     /// Of events that can change it, or their kinds.
@@ -54,7 +57,7 @@ impl Request {
 
     /// Whether the event itself doesn't say how.
     pub(crate) fn is_loaded_after(&self, event: &Event) -> bool {
-        self.chat.is_none() || NEW_ENTRIES.contains(&&*event.kind)
+        if self.chat.is_none() { event.kind != DOING } else { NEW_ENTRIES.contains(&&*event.kind) }
     }
 
     pub(crate) async fn fetch(&self, ways: &Ways, wanted: usize) -> Result<Snapshot, Failure> {

@@ -55,7 +55,14 @@ impl Example {
         let folder = folder.path().to_owned();
         let (hosts, sandboxes) = (Hosts::new(&clock), Arc::new(ExampleSandboxes::new()));
         let home = folder.join("hub");
-        let parts = HubParts { clock, hosts, sandboxes, updating, has_limits };
+        let parts = HubParts {
+            clock,
+            hosts,
+            sandboxes,
+            updating,
+            has_limits,
+            tells_doing: watch::Sender::new(false),
+        };
         let (address, hub) = parts.start(&home, listen, FIRST).await?;
         let token = read_token(&home).await?;
         let client = Client::new(&format!("http://{address}"), Some(token.clone()));
@@ -79,6 +86,14 @@ impl Example {
 
     pub(crate) fn hosts(&self) -> &Hosts {
         &self.parts.hosts
+    }
+
+    /// The story is over. Agents that wait for that go on, and clients hear what they do.
+    pub(crate) fn goes_on(&self) -> anyhow::Result<()> {
+        std::fs::remove_dir(pace(&self.folder))?;
+        std::fs::write(self.folder.join("goes-on"), "")?;
+        self.parts.tells_doing.send_replace(true);
+        Ok(())
     }
 
     /// Returns once everything has ended.

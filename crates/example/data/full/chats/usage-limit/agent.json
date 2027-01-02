@@ -6,6 +6,7 @@
     "archived_at_ms": null,
     "chosen_because": null,
     "connection": null,
+    "doing": null,
     "harness": "other",
     "id": "agt_000000000000000000000000000001cf",
     "is_deleting": false,
@@ -41,5 +42,5 @@
     "waiting_messages": 0,
     "workspace": "wsp_000000000000000000000000000001d0"
   },
-  "seq": 1521
+  "seq": 1556
 }

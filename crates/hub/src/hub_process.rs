@@ -9,7 +9,7 @@ use std::{
 use anyhow::Context;
 use axum::serve::ListenerExt;
 use huxflux_access::Attempts;
-use huxflux_agents::{AgentsListener, UsageService, is_active};
+use huxflux_agents::{AgentsListener, DoingService, UsageService, is_active};
 use huxflux_artifacts::Views;
 use huxflux_attention::AttentionService;
 use huxflux_blackbox::Blackbox;
@@ -133,6 +133,7 @@ impl Hub {
             here: hub_crashes::here(&settings.home),
             copies: Copies { folder: settings.home.join("import"), ports: Ports::default() },
             updates: no_updates(&settings.home),
+            tells_doing: watch::channel(true).1,
         };
         Ok(Self {
             settings,
@@ -222,6 +223,13 @@ impl Hub {
         self
     }
 
+    /// Clients hear what agents do now only while this is true. That comes at times of its own, which a story can't have.
+    #[must_use]
+    pub fn with_doing_told(mut self, when: watch::Receiver<bool>) -> Self {
+        self.parts.tells_doing = when;
+        self
+    }
+
     pub async fn run(mut self, stop: impl Future<Output = ()>) -> anyhow::Result<()> {
         let ((ways, more_ways), (hosts, more_hosts)) = (watch::channel(vec![]), watch::channel(vec![]));
         self.parts.ways = self.parts.ways.with_added(more_ways);
@@ -251,9 +259,9 @@ impl Hub {
                 .with_outside(Arc::new(self.parts.plugins.clone())),
             parts: self.parts.clone(),
         };
-        let projects = ProjectsService { store: self.store.clone() };
         let previews = PreviewsService { store: self.store.clone(), previews: self.parts.previews.clone() };
-        let usage = UsageService { store: self.store.clone() };
+        let (usage, store) = (UsageService { store: self.store.clone() }, self.store.clone());
+        let doing = DoingService { store, is_on: self.parts.tells_doing };
         let importer = ImporterService {
             store: self.store.clone(),
             hosts: self.parts.hosts.clone(),
@@ -266,7 +274,6 @@ impl Hub {
             SandboxesService { store: self.store.clone(), kinds: self.parts.kinds, around: Arc::new(around) };
         let exchange = ExchangeService(self.parts.exchange.clone());
         let editing = EditingService(self.parts.editing.clone());
-        let connections = ConnectionsService { store: self.store.clone() };
         let callbacks = CallbacksService::new(self.store.clone(), self.files.clone(), self.parts.outbound);
         let connect = ConnectService(self.store.clone());
         let updates = UpdatesService {
@@ -278,12 +285,12 @@ impl Hub {
         let attention = AttentionService { store: self.store.clone() };
         Supervisor::new(GRACE)
             .with(self.service)
-            .with(Upkeep { store: self.store, files: self.files })
+            .with(Upkeep { store: self.store.clone(), files: self.files })
             .with(pulls)
-            .with(projects)
+            .with(ProjectsService { store: self.store.clone() })
             .with(placement)
             .with(attention)
-            .with(connections)
+            .with(ConnectionsService { store: self.store.clone() })
             .with(callbacks)
             .with(connect)
             .with(exchange)
@@ -292,6 +299,7 @@ impl Hub {
             .with(notifications)
             .with(alarm)
             .with(usage)
+            .with(doing)
             .with(previews)
             .with(importer)
             .with(sandboxes)

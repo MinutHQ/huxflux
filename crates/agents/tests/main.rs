@@ -28,6 +28,7 @@ mod delete_agent;
 mod delete_credential;
 mod dismiss_failure;
 mod dismiss_mention;
+mod doing;
 mod fetch_file;
 mod follow_work;
 mod go_back;

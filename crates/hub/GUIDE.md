@@ -39,7 +39,7 @@ Most answers are `{"seq": …, "data": …}`. `seq` says up to which event the d
 
 | Screen | Requests |
 |---|---|
-| List of chats | `/v1/agents`. Sort by `active_at_ms`, and show `activity` and `reading.unread` as they are. Those with `pinned_at_ms` come first |
+| List of chats | `/v1/agents`. Sort by `active_at_ms`, and show `activity` and `reading.unread` as they are. While `activity` is `working`, `doing.text` says what it does, such as "Editing tour.ts". Those with `pinned_at_ms` come first |
 | The archive | `/v1/agents?archived=true`. Restore with `…/restore`. A message of the user restores a chat too |
 | A chat | `/v1/agents/{id}`, `…/transcript`, `…/questions`, `…/queue`, and `/v1/workspaces/{id}/changes` for the changed files |
 | Needs you | `/v1/needs-you` |
@@ -67,7 +67,7 @@ grep -m1 '"question.asked"' < <(ask -N "$HUB/v1/events?after=$SEQ&topics=agent:$
 - **Ignore events that you don't know.** New ones come with each version. `KnownEvent` in openapi.json lists those of today, and what each has as `data`.
 - **Wait a little longer after each failed try,** up to 30 seconds, and try at once when the network is back.
 
-An event tells what changed. Only the transcript can be kept up to date from events alone, because it changes many times a second:
+An event tells what changed. What changes often can be kept up to date from events alone:
 
 | Event about `agent:…` | What to do |
 |---|---|
@@ -75,6 +75,7 @@ An event tells what changed. Only the transcript can be kept up to date from eve
 | `entry.changed` | Replace the `content` of the entry with this `id` |
 | `entry.text` | Put `text` at the end of `content.text` |
 | `agent.moved`, `agent.version_changed` | Load the transcript again |
+| `agent.doing_changed` | Replace `doing` of this agent in your lists. It comes at most every few seconds for each agent |
 
 For everything else, load again what the `topic` names: after `agent:…` that chat, after `task:…` that task, and so on. Wait 100 ms first, so that ten events cause one request. `needs_you.changed` says when to load `/v1/needs-you` again, so don't work out the list yourself.
 

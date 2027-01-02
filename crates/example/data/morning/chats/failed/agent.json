@@ -6,6 +6,7 @@
     "archived_at_ms": null,
     "chosen_because": null,
     "connection": null,
+    "doing": null,
     "harness": "scripted",
     "id": "agt_00000000000000000000000000000027",
     "is_deleting": false,

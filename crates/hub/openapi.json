@@ -11765,6 +11765,17 @@
               }
             ]
           },
+          "doing": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Doing",
+                "description": "What it does now, for a list. Missing without a turn, or until it uses its first tool in it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "harness": {
             "type": "string"
           },
@@ -12074,6 +12085,38 @@
             "type": "string",
             "enum": [
               "agent.deleting_failed"
+            ]
+          }
+        }
+      },
+      "AgentDoingChangedEvent": {
+        "type": "object",
+        "description": "What it does now. Comes at most every few seconds for each agent, and not when its turn ends.",
+        "required": [
+          "data",
+          "type"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "What it does now. Comes at most every few seconds for each agent, and not when its turn ends.",
+            "properties": {
+              "doing": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Doing"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "agent.doing_changed"
             ]
           }
         }
@@ -17057,6 +17100,26 @@
         "type": "string",
         "pattern": "^doc_[0-9a-f]{32}$"
       },
+      "Doing": {
+        "type": "object",
+        "description": "What an agent does now, or did last in this turn.",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The `kind` of the tool call, such as `read`, `edit`, `execute` or `search`. For an icon. There can be new ones."
+          },
+          "text": {
+            "type": "string",
+            "description": "One short line, such as `Editing tour.ts`. Show it as it is."
+          }
+        }
+      },
       "EarlierConversation": {
         "type": "object",
         "description": "The conversation as it was before the user went to another moment of it.",
@@ -18470,6 +18533,9 @@
             "$ref": "#/components/schemas/AgentDeletingFailedEvent"
           },
           {
+            "$ref": "#/components/schemas/AgentDoingChangedEvent"
+          },
+          {
             "$ref": "#/components/schemas/AgentFailureDismissedEvent"
           },
           {
@@ -18986,6 +19052,7 @@
             "agent.deleted": "#/components/schemas/AgentDeletedEvent",
             "agent.deleting": "#/components/schemas/AgentDeletingEvent",
             "agent.deleting_failed": "#/components/schemas/AgentDeletingFailedEvent",
+            "agent.doing_changed": "#/components/schemas/AgentDoingChangedEvent",
             "agent.failure_dismissed": "#/components/schemas/AgentFailureDismissedEvent",
             "agent.file_changed": "#/components/schemas/AgentFileChangedEvent",
             "agent.going_back": "#/components/schemas/AgentGoingBackEvent",
@@ -28898,6 +28965,17 @@
                   }
                 ]
               },
+              "doing": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Doing",
+                    "description": "What it does now, for a list. Missing without a turn, or until it uses its first tool in it."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "harness": {
                 "type": "string"
               },
@@ -30707,6 +30785,17 @@
                     {
                       "$ref": "#/components/schemas/ConnectionId",
                       "description": "The outside agent whose work this is, also if one of its agents started this one."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "doing": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Doing",
+                      "description": "What it does now, for a list. Missing without a turn, or until it uses its first tool in it."
                     },
                     {
                       "type": "null"

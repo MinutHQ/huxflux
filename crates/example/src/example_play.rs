@@ -9,7 +9,7 @@ use tokio::signal::unix::{SignalKind, signal};
 use crate::{
     example_away,
     example_clean::Folder,
-    example_hub::{Example, pace},
+    example_hub::Example,
     example_recording::Recording,
     example_story::{Settled, Story},
     example_updates::{self, Updating},
@@ -77,8 +77,8 @@ pub(crate) async fn play(folder: &Folder, options: Play) -> anyhow::Result<()> {
     write_files(folder)?;
     if !empty {
         tell(&mut Story::new(&example, serde_json::from_str(STEPS)?).await).await?;
-        std::fs::remove_dir(pace(&example.folder))?;
         clock.follow_real_time();
+        example.goes_on()?;
     }
     if let Some(updating) = &updating {
         example_updates::prepare(&example, updating).await;

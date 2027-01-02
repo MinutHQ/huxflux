@@ -305,6 +305,7 @@ fn describe(
     let Listed {
         record,
         turn,
+        doing,
         usage_limit,
         is_moving,
         waiting_messages,
@@ -319,6 +320,7 @@ fn describe(
     let connected = connected.contains(&record.machine);
     Agent {
         activity: activity(turn, usage_limit.as_ref(), is_moving, connected),
+        doing,
         usage_limit,
         waiting_messages,
         project,

@@ -20,6 +20,8 @@ use crate::{
 pub const CHANGED: &str = "needs_you.changed";
 /// What an agent writes. There is a lot of it, and it never changes what waits for the user.
 const TEXT: &str = "entry.";
+/// The same, in a few words.
+const DOING: &str = "agent.doing_changed";
 
 /// Waits for events after which something else may wait for the user.
 #[derive(Debug)]
@@ -45,7 +47,7 @@ impl Changes {
 }
 
 fn matters(event: &Event) -> bool {
-    !event.kind.starts_with(TEXT) && event.kind != CHANGED
+    !event.kind.starts_with(TEXT) && ![CHANGED, DOING].contains(&event.kind.as_str())
 }
 
 pub struct AttentionService {
@@ -113,6 +115,7 @@ mod tests {
         for (topic, kind, expected) in [
             ("agent:agt_1", "question.asked", true),
             ("agent:agt_1", "entry.text", false),
+            ("agent:agt_1", DOING, false),
             ("needs-you", CHANGED, false),
             ("code-host:github.com", "code_host.changed", true),
         ] {

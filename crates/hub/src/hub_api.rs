@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use tokio::sync::watch;
+
 use axum::{
     Extension, Json, Router,
     body::Bytes,
@@ -154,6 +156,8 @@ pub(crate) struct Parts {
     pub(crate) copies: Copies,
     /// Other versions of Huxflux.
     pub(crate) updates: Updates,
+    /// Whether clients hear what agents do now.
+    pub(crate) tells_doing: watch::Receiver<bool>,
 }
 
 pub(crate) fn routes(

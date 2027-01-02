@@ -4,6 +4,7 @@ use huxflux_kernel::{AgentId, Result};
 use rusqlite::{Connection, Row};
 
 use crate::{
+    agents_doing::Doing,
     agents_limits::Tokens,
     agents_model::AgentRecord,
     agents_naming::NamingUse,
@@ -18,6 +19,7 @@ use crate::{
 pub(crate) struct Listed {
     pub(crate) record: AgentRecord,
     pub(crate) turn: Option<TurnState>,
+    pub(crate) doing: Option<Doing>,
     pub(crate) usage_limit: Option<UsageLimit>,
     pub(crate) is_moving: bool,
     pub(crate) waiting_messages: u32,
@@ -35,6 +37,7 @@ fn select() -> String {
     format!(
         "SELECT a.*, h.settings, {MARKS},
          (SELECT state FROM agents_turns WHERE agent = a.id AND ended = 0) AS state,
+         (SELECT doing FROM agents_turns WHERE agent = a.id AND ended = 0) AS doing,
          EXISTS (SELECT 1 FROM agents_moves WHERE agent = a.id) AS is_moving,
          (SELECT count(*) FROM agents_messages WHERE agent = a.id AND state = 'waiting') AS waiting_messages,
          (SELECT coalesce(sum(new), 0) FROM agents_tokens WHERE agent = a.id) AS new,
@@ -73,6 +76,7 @@ fn row(row: &Row<'_>) -> rusqlite::Result<Listed> {
         } else {
             None
         },
+        doing: parsed(row, "doing")?,
         usage_limit,
         is_moving: row.get("is_moving")?,
         waiting_messages: row.get("waiting_messages")?,

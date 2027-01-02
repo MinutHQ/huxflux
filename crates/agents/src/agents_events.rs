@@ -13,6 +13,7 @@ use crate::{
     agents_archiving::Archiving,
     agents_choices::Choices,
     agents_defaults::NewChats,
+    agents_doing::Doing,
     agents_model::{AgentFile, Entry, Message, MessageState, Question},
     agents_naming::{NameSource, Naming},
     agents_reading::Reading,
@@ -67,6 +68,9 @@ pub enum AgentEvent {
     /// It used this many more tokens.
     #[serde(rename = "agent.tokens_used")]
     TokensUsed { turn: TurnId, project: Option<ProjectId>, new: u64, cached: u64 },
+    /// What it does now. Comes at most every few seconds for each agent, and not when its turn ends.
+    #[serde(rename = "agent.doing_changed")]
+    DoingChanged { doing: Option<Doing> },
     /// How full its memory is.
     #[serde(rename = "agent.context_changed")]
     ContextChanged { harness: String, tokens: u64, size: Option<u64> },

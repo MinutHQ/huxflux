@@ -13,6 +13,7 @@ use utoipa::ToSchema;
 use crate::{
     agents_activity::Activity,
     agents_commands::AsCommand,
+    agents_doing::Doing,
     agents_limits::Tokens,
     agents_naming::{NameSource, NamingUse},
     agents_reading::Reading,
@@ -53,6 +54,8 @@ pub struct Agent {
     /// Why its leader chose this harness, model or effort. Missing if it didn't, or if the user has changed it.
     pub chosen_because: Option<String>,
     pub activity: Activity,
+    /// What it does now, for a list. Missing without a turn, or until it uses its first tool in it.
+    pub doing: Option<Doing>,
     /// Set while one holds it up.
     pub usage_limit: Option<UsageLimit>,
     /// Messages that no turn has received yet.

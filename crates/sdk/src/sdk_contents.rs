@@ -131,6 +131,25 @@ impl Contents {
         items.len() - before
     }
 
+    /// What an agent does now, in a list of agents or in the agent itself.
+    pub(crate) fn hear_doing(&mut self, event: &Event, pending: &mut Pending) {
+        let Some(agent) = event.topic.strip_prefix("agent:") else { return };
+        let item = match self {
+            Self::Items(items) => items.iter_mut().find(|(id, _)| id == agent).map(|(_, item)| item),
+            Self::Other(one) => Some(one).filter(|one| one.get("id").and_then(Value::as_str) == Some(agent)),
+        };
+        // Other lists can have items with the ID of an agent too.
+        let Some(now) = item.and_then(|item| item.get_mut("doing")) else { return };
+        let new = event.data.get("doing").unwrap_or(&Value::Null);
+        if now != new {
+            new.clone_into(now);
+            match self {
+                Self::Items(_) => pending.change(agent),
+                Self::Other(_) => pending.everything(),
+            }
+        }
+    }
+
     /// Follows a chat, newest first, with nothing but its events.
     pub(crate) fn hear(&mut self, event: &Event, pending: &mut Pending) -> Meaning {
         let Self::Items(items) = self else { return Meaning::Load };
@@ -247,6 +266,29 @@ mod tests {
 
     fn event(kind: &str, data: Value) -> Event {
         Event { seq: 1, topic: "agent:a".into(), kind: kind.into(), data }
+    }
+
+    #[test]
+    fn what_an_agent_does_changes_only_its_own_item() {
+        let doing = |text: &str| json!({ "kind": "edit", "text": text });
+        let heard = |text: &str| event("agent.doing_changed", json!({ "doing": doing(text) }));
+        let list = json!([{ "id": "b", "doing": null }, { "id": "a", "doing": null }]);
+        let (mut agents, mut pending) = (Contents::new(list), Pending::default());
+        agents.hear_doing(&heard("Editing a.ts"), &mut pending);
+        let Update::Changed { ids: None, items, .. } = pending.take(&agents, true, 1) else { panic!("all") };
+        let item: Value = serde_json::from_str(&items[0]).unwrap();
+        assert_eq!((items.len(), item), (1, json!({ "id": "a", "doing": doing("Editing a.ts") })));
+        agents.hear_doing(&heard("Editing a.ts"), &mut pending);
+        assert!(pending.is_empty(), "nothing is different");
+
+        let mut one = Contents::new(json!({ "id": "a", "doing": null }));
+        one.hear_doing(&heard("Editing b.ts"), &mut pending);
+        assert!(one.to_json().contains("Editing b.ts") && !pending.is_empty());
+        for other in [json!([{ "id": "a" }]), json!({ "id": "b", "doing": null }), json!(7)] {
+            let (mut other, mut pending) = (Contents::new(other), Pending::default());
+            other.hear_doing(&heard("Editing b.ts"), &mut pending);
+            assert!(pending.is_empty());
+        }
     }
 
     /// Otherwise the app would put the text at the end of one that has it already.

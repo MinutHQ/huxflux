@@ -6,8 +6,12 @@
     "archived_at_ms": null,
     "chosen_because": null,
     "connection": null,
+    "doing": {
+      "kind": "execute",
+      "text": "Running echo \"12 demo hikes\""
+    },
     "harness": "scripted",
-    "id": "agt_000000000000000000000000000001d4",
+    "id": "agt_000000000000000000000000000001d8",
     "is_deleting": false,
     "leads": false,
     "machine": "mch_00000000000000000000000000000002",
@@ -33,7 +37,7 @@
     },
     "usage_limit": null,
     "waiting_messages": 0,
-    "workspace": "wsp_000000000000000000000000000001d5"
+    "workspace": "wsp_000000000000000000000000000001d9"
   },
-  "seq": 1521
+  "seq": 1556
 }

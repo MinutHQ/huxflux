@@ -8,7 +8,7 @@ use huxflux_pulls::CodeHosts;
 use huxflux_runner::{Runner, Setup};
 use huxflux_sandboxes::Kinds;
 use huxflux_store::Clock;
-use tokio::{task::JoinHandle, time::sleep};
+use tokio::{sync::watch, task::JoinHandle, time::sleep};
 use tokio_util::sync::CancellationToken;
 
 use crate::{
@@ -44,6 +44,8 @@ pub(crate) struct HubParts {
     pub(crate) updating: Option<Arc<Updating>>,
     /// Whether the machine can limit agents, as far as this computer can.
     pub(crate) has_limits: bool,
+    /// Clients hear what agents do only after the story, because that comes at times of its own.
+    pub(crate) tells_doing: watch::Sender<bool>,
 }
 
 impl HubParts {
@@ -59,7 +61,8 @@ impl HubParts {
             .with_code_hosts(CodeHosts::new(self.hosts.all()))
             .with_sandboxes(Kinds::new(vec![self.sandboxes.clone()]))
             .with_ways(built_in_ways(home).await?)
-            .with_deciders(built_in_deciders()?);
+            .with_deciders(built_in_deciders()?)
+            .with_doing_told(self.tells_doing.subscribe());
         if let Some(updating) = &self.updating {
             hub = hub.with_updates(updating.for_hub(version)?);
         }

@@ -20,11 +20,11 @@
         "title": "echo \"12 demo hikes\"",
         "toolCallId": "call-1"
       },
-      "id": "ent_000000000000000000000000000001d8",
+      "id": "ent_000000000000000000000000000001dc",
       "kind": "tool_call",
-      "position": 564,
-      "seq": 976,
-      "turn": "trn_000000000000000000000000000001d7"
+      "position": 575,
+      "seq": 1011,
+      "turn": "trn_000000000000000000000000000001db"
     },
     {
       "at_ms": 1772446864000,
@@ -39,12 +39,12 @@
         "tags": [],
         "text": "Delete the demo data, we don't need it any more."
       },
-      "id": "ent_000000000000000000000000000001d6",
+      "id": "ent_000000000000000000000000000001da",
       "kind": "message",
-      "position": 563,
-      "seq": 972,
-      "turn": "trn_000000000000000000000000000001d7"
+      "position": 574,
+      "seq": 1007,
+      "turn": "trn_000000000000000000000000000001db"
     }
   ],
-  "seq": 1521
+  "seq": 1556
 }

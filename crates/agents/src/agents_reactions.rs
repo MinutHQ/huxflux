@@ -4,16 +4,18 @@ use huxflux_machines::{Listener, send_command};
 use huxflux_policy::Caller;
 use huxflux_protocol::{
     AGENT_COMMANDS, AGENT_SETTINGS, AGENT_TITLE, AGENT_TOKEN, AgentSettings, AgentToken, COMMAND_DONE,
-    COMMAND_FAILED, FORK_FAILED, Failure, Outcome, RUNNING, RunnerEvent, Running, SESSION_LOST, STOP_TURN,
-    StopTurn, TURN_ASKED, TURN_CONTEXT, TURN_CURSOR, TURN_ENDED, TURN_ENTRY, TURN_SAVED, TURN_TEXT,
-    TURN_TOKENS, TURN_WITHDRAWN, TurnAsked, TurnContext, TurnCursor, TurnEnded, TurnEntry, TurnSaved,
-    TurnStarted, TurnText, TurnTokens, TurnWithdrawn,
+    COMMAND_FAILED, FORK_FAILED, Failure, ItemKind, Outcome, RUNNING, RunnerEvent, Running, SESSION_LOST,
+    STOP_TURN, StopTurn, TURN_ASKED, TURN_CONTEXT, TURN_CURSOR, TURN_ENDED, TURN_ENTRY, TURN_SAVED,
+    TURN_TEXT, TURN_TOKENS, TURN_WITHDRAWN, TurnAsked, TurnContext, TurnCursor, TurnEnded, TurnEntry,
+    TurnSaved, TurnStarted, TurnText, TurnTokens, TurnWithdrawn,
 };
 use huxflux_store::{NewEvent, Tx};
 use huxflux_tools::{role, save_token};
 
 use crate::{
     agents_commands::listed,
+    agents_doing::doing,
+    agents_doing_store::save_doing,
     agents_entry_store,
     agents_events::AgentEvent,
     agents_files::{fetched, store_images},
@@ -120,7 +122,12 @@ fn add_entry(tx: &mut Tx<'_>, machine: MachineId, files: &Files, mut entry: Turn
     store_images(tx, files, &mut entry.content, &entry.id.to_string())?;
     let (connection, now_ms) = (tx.connection(), Some(tx.now().as_millisecond()));
     let (place, content) = ((turn.agent, turn.id), Some(&entry.content));
-    if agents_entry_store::add_entry(connection, now_ms, place, entry.id, &entry.kind, content)? {
+    let is_new = agents_entry_store::add_entry(connection, now_ms, place, entry.id, &entry.kind, content)?;
+    if let Some(doing) = (entry.kind == ItemKind::ToolCall.as_str()).then(|| doing(&entry.content)).flatten()
+    {
+        save_doing(connection, turn.id, entry.id, is_new, &doing)?;
+    }
+    if is_new {
         return publish_entry(tx, turn.agent, entry.id);
     }
     if !agents_entry_store::replace_entry(connection, turn.id, entry.id, &entry.kind, &entry.content)? {

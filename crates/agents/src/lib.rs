@@ -24,6 +24,9 @@ mod agents_copies_store;
 mod agents_defaults;
 mod agents_defaults_http;
 mod agents_defaults_store;
+mod agents_doing;
+mod agents_doing_service;
+mod agents_doing_store;
 mod agents_earlier;
 mod agents_earlier_store;
 mod agents_entry_store;
@@ -127,6 +130,8 @@ pub use agents_commands::{AsCommand, Commands, CommandsFrom, commands};
 pub use agents_connections::{agents_of, go_on_for, tokens_of_connection};
 pub use agents_copies::NewCopy;
 pub use agents_defaults::{NewChats, new_chats};
+pub use agents_doing::Doing;
+pub use agents_doing_service::DoingService;
 pub use agents_earlier::{EarlierAgent, EarlierMessage, EarlierSession, EarlierTurn, Happened};
 pub use agents_events::AgentEvent;
 pub use agents_http::{machine_routes, routes};
@@ -342,5 +347,10 @@ pub const MIGRATIONS: &[huxflux_store::Migration] = &[
         feature: "agents",
         version: 28,
         sql: include_str!("../migrations/0028_archiving.sql"),
+    },
+    huxflux_store::Migration {
+        feature: "agents",
+        version: 29,
+        sql: include_str!("../migrations/0029_doing.sql"),
     },
 ];

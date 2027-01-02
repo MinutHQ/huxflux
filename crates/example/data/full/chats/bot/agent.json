@@ -5,9 +5,10 @@
     "activity": "idle",
     "archived_at_ms": null,
     "chosen_because": null,
-    "connection": "con_000000000000000000000000000001fc",
+    "connection": "con_00000000000000000000000000000200",
+    "doing": null,
     "harness": "scripted",
-    "id": "agt_000000000000000000000000000001fd",
+    "id": "agt_00000000000000000000000000000201",
     "is_deleting": false,
     "leads": false,
     "machine": "mch_00000000000000000000000000000002",
@@ -33,7 +34,7 @@
     },
     "usage_limit": null,
     "waiting_messages": 0,
-    "workspace": "wsp_000000000000000000000000000001fe"
+    "workspace": "wsp_00000000000000000000000000000202"
   },
-  "seq": 1521
+  "seq": 1556
 }

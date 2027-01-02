@@ -123,6 +123,33 @@ tell All 70 files use the new sync now.
 tell I need a key for that.
 use ask_for_secret {"what": "Deploy key", "why": "To publish the server to the test machine.", "hosts": ["deploy.lantern.example"]}
 tell I go on as soon as I have the key.
+== Test the offline maps on all phones.
+think There are four phones, and each one takes a while.
+open tests/offline_maps.rs
+run echo "4 phones found"
+until {folder}/goes-on
+repeat 100
+open tests/offline_maps.rs
+pause 2500
+run echo "Test {n} on the small phone"
+pause 9000
+run echo "Test {n} on the large phone"
+pause 9000
+write tests/results-{n}.md Test {n} passed on both phones.\n
+pause 5000
+again
+tell The offline maps work on all phones.
+== Bring the guide for the server up to date.
+open docs/guide.md
+write docs/guide.md # Guide\n
+until {folder}/goes-on
+repeat 100
+run grep -rn "port" docs
+pause 4000
+write docs/chapter-{n}.md # Chapter {n}\n\nHow to start the server.\n
+pause 11000
+again
+tell The guide is up to date.
 == Show tomorrow's weather for each hike.
 tell The weather service wants a key.
 use ask_for_secret {"what": "Weather key", "why": "To ask the weather service for each place.", "hosts": ["api.weather.example"], "variable": "WEATHER_KEY"}

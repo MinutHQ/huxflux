@@ -6,8 +6,9 @@
     "archived_at_ms": null,
     "chosen_because": null,
     "connection": null,
+    "doing": null,
     "harness": "scripted",
-    "id": "agt_000000000000000000000000000001da",
+    "id": "agt_000000000000000000000000000001de",
     "is_deleting": false,
     "leads": false,
     "machine": "mch_00000000000000000000000000000002",
@@ -33,7 +34,7 @@
     },
     "usage_limit": null,
     "waiting_messages": 0,
-    "workspace": "wsp_000000000000000000000000000001db"
+    "workspace": "wsp_000000000000000000000000000001df"
   },
-  "seq": 1521
+  "seq": 1556
 }

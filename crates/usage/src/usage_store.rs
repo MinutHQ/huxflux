@@ -7,7 +7,10 @@ use huxflux_kernel::{Account, AgentId, MachineId, ProjectId, Result, TurnId};
 use huxflux_protocol::{Cost, TokenUse};
 use rusqlite::{Connection, OptionalExtension, Row, ToSql, params, types::Type};
 
-use crate::usage_model::{AccountHour, Sum, TurnUsage};
+use crate::{
+    usage_model::{AccountHour, Sum, TurnUsage},
+    usage_recent::AgentPart,
+};
 
 pub(crate) fn id<T: FromStr<Err: std::error::Error + Send + Sync + 'static>>(
     row: &Row<'_>,
@@ -247,5 +250,16 @@ pub(crate) fn since(connection: &Connection, first_hour: i64) -> Result<Vec<Acco
     let found: BTreeMap<(i64, MachineId, String, Account), _> =
         sums(connection, "hour, machine, harness, account", "hour >= ?1", &first_hour, key)?;
     let one = |((hour, machine, harness, account), sum)| AccountHour { hour, machine, harness, account, sum };
+    Ok(found.into_iter().map(one).collect())
+}
+
+/// What each agent used with each account.
+pub(crate) fn parts_since(connection: &Connection, first_hour: i64) -> Result<Vec<AgentPart>> {
+    let key = |row: &Row<'_>| {
+        Ok((id(row, "agent")?, id(row, "machine")?, row.get("harness")?, id(row, "account")?))
+    };
+    let found: BTreeMap<(AgentId, MachineId, String, Account), _> =
+        sums(connection, "agent, machine, harness, account", "hour >= ?1", &first_hour, key)?;
+    let one = |((agent, machine, harness, account), sum)| AgentPart { agent, machine, harness, account, sum };
     Ok(found.into_iter().map(one).collect())
 }

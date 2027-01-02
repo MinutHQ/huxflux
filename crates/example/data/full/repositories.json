@@ -32,7 +32,7 @@
           "machine": "mch_00000000000000000000000000000002"
         }
       ],
-      "id": "rep_0000000000000000000000000000008e",
+      "id": "rep_00000000000000000000000000000090",
       "name": "legacy-tools",
       "url": "https://code.meadow.example/tools/legacy-tools"
     },
@@ -44,10 +44,10 @@
           "machine": "mch_00000000000000000000000000000002"
         }
       ],
-      "id": "rep_0000000000000000000000000000025d",
+      "id": "rep_0000000000000000000000000000025f",
       "name": "sea-charts",
       "url": "https://code.harbour.example/harbour/sea-charts"
     }
   ],
-  "seq": 1557
+  "seq": 1599
 }

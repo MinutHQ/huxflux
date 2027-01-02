@@ -15,7 +15,7 @@
               "label": "5 hour limit",
               "limit": null,
               "remaining": null,
-              "resets_at_ms": 1772458684000,
+              "resets_at_ms": 1773581884000,
               "status": "exceeded",
               "unit": null,
               "used": null,
@@ -27,7 +27,7 @@
               "label": "Weekly limit",
               "limit": null,
               "remaining": null,
-              "resets_at_ms": 1772807884000,
+              "resets_at_ms": 1773931084000,
               "status": "ok",
               "unit": null,
               "used": null,
@@ -40,8 +40,8 @@
         }
       ],
       "reached": true,
-      "reached_until_ms": 1772458684000,
-      "reported_at_ms": 1772446864000
+      "reached_until_ms": 1773581884000,
+      "reported_at_ms": 1773570064000
     },
     {
       "account": "first",
@@ -58,7 +58,7 @@
               "label": "5 hour limit",
               "limit": null,
               "remaining": null,
-              "resets_at_ms": 1772455084000,
+              "resets_at_ms": 1773578284000,
               "status": "ok",
               "unit": null,
               "used": null,
@@ -70,7 +70,7 @@
               "label": "Weekly limit",
               "limit": null,
               "remaining": null,
-              "resets_at_ms": 1772721484000,
+              "resets_at_ms": 1773844684000,
               "status": "ok",
               "unit": null,
               "used": null,
@@ -84,8 +84,8 @@
       ],
       "reached": false,
       "reached_until_ms": null,
-      "reported_at_ms": 1772445064000
+      "reported_at_ms": 1773568264000
     }
   ],
-  "seq": 1557
+  "seq": 1599
 }

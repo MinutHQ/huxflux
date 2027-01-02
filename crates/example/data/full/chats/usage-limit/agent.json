@@ -1,14 +1,14 @@
 {
   "data": {
     "account": "first",
-    "active_at_ms": 1772446864000,
+    "active_at_ms": 1773570064000,
     "activity": "usage_limit",
     "archived_at_ms": null,
     "chosen_because": null,
     "connection": null,
     "doing": null,
     "harness": "other",
-    "id": "agt_000000000000000000000000000001cf",
+    "id": "agt_000000000000000000000000000001d1",
     "is_deleting": false,
     "leads": false,
     "line": "huxflux/check-all-translations",
@@ -40,12 +40,12 @@
     "usage_limit": {
       "account": "first",
       "harness": "other",
-      "resets_at_ms": 1772458684000,
-      "turn": "trn_000000000000000000000000000001d2",
+      "resets_at_ms": 1773581884000,
+      "turn": "trn_000000000000000000000000000001d4",
       "waiting": false
     },
     "waiting_messages": 0,
-    "workspace": "wsp_000000000000000000000000000001d0"
+    "workspace": "wsp_000000000000000000000000000001d2"
   },
-  "seq": 1557
+  "seq": 1599
 }

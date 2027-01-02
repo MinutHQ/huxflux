@@ -1,8 +1,8 @@
 {
   "data": {
     "agents": [
-      "agt_000000000000000000000000000001f3",
-      "agt_000000000000000000000000000001f5"
+      "agt_000000000000000000000000000001f5",
+      "agt_000000000000000000000000000001f7"
     ],
     "busy_workers": [],
     "choices": {
@@ -10,15 +10,15 @@
       "default": null,
       "note": null
     },
-    "created_at_ms": 1772447344000,
+    "created_at_ms": 1773570544000,
     "created_by": "user",
     "gates": [],
     "goal": "All buttons can be read aloud.",
-    "id": "prj_000000000000000000000000000001f2",
-    "leader": "agt_000000000000000000000000000001f3",
+    "id": "prj_000000000000000000000000000001f4",
+    "leader": "agt_000000000000000000000000000001f5",
     "lines": [
       {
-        "line": "huxflux/accessible-buttons-01f2",
+        "line": "huxflux/accessible-buttons-01f4",
         "machine": "mch_00000000000000000000000000000002",
         "repository": "rep_00000000000000000000000000000003"
       }
@@ -31,7 +31,7 @@
     "preset": null,
     "proposal": null,
     "proposed_at_ms": null,
-    "reached_at_ms": 1772447344000,
+    "reached_at_ms": 1773570544000,
     "state": "active",
     "tokens": 800000,
     "unread": true,
@@ -41,5 +41,5 @@
     },
     "workers": 1
   },
-  "seq": 1557
+  "seq": 1599
 }

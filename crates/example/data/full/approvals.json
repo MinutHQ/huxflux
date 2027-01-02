@@ -2,15 +2,15 @@
   "data": [
     {
       "action": "start_worker",
-      "agent": "agt_000000000000000000000000000001ea",
-      "created_at_ms": 1772447104000,
-      "id": "req_000000000000000000000000000001ed",
-      "project": "prj_000000000000000000000000000001e9",
-      "seq": 1099,
+      "agent": "agt_000000000000000000000000000001ec",
+      "created_at_ms": 1773570304000,
+      "id": "req_000000000000000000000000000001ef",
+      "project": "prj_000000000000000000000000000001eb",
+      "seq": 1141,
       "state": "waiting",
       "summary": "Start the worker \"Read photos from a camera\" with Scripted agent.",
       "target": "scripted on mch_00000000000000000000000000000002 in rep_00000000000000000000000000000003 from None: Read photos from a camera"
     }
   ],
-  "seq": 1557
+  "seq": 1599
 }

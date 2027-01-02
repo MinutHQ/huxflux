@@ -10036,7 +10036,7 @@
           "usage"
         ],
         "summary": "Get what all agents used, by day and by account.",
-        "description": "An account is what a harness is signed in to on a machine.",
+        "description": "An account is what a harness is signed in to on a machine. Only work that went through this hub is counted.",
         "operationId": "get_period",
         "parameters": [
           {
@@ -10098,6 +10098,37 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Snapshot_Vec_AccountLimits"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An error, with a code that doesn't change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/usage/recent": {
+      "get": {
+        "tags": [
+          "usage"
+        ],
+        "summary": "Get what all agents used in the last 24 hours, 7 days and 30 days, by harness and by account.",
+        "description": "Only work that went through this hub is counted. Load it again after `agent.tokens_used` and `usage.cost_added`.",
+        "operationId": "get_recent",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Snapshot_RecentUsage"
                 }
               }
             }
@@ -11609,6 +11640,32 @@
             ]
           }
         }
+      },
+      "AccountRecent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Recent"
+          },
+          {
+            "type": "object",
+            "required": [
+              "machine",
+              "harness",
+              "account"
+            ],
+            "properties": {
+              "account": {
+                "$ref": "#/components/schemas/Account"
+              },
+              "harness": {
+                "type": "string"
+              },
+              "machine": {
+                "$ref": "#/components/schemas/MachineId"
+              }
+            }
+          }
+        ]
       },
       "Action": {
         "type": "string",
@@ -18118,6 +18175,24 @@
             ]
           }
         }
+      },
+      "HarnessRecent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Recent"
+          },
+          {
+            "type": "object",
+            "required": [
+              "harness"
+            ],
+            "properties": {
+              "harness": {
+                "type": "string"
+              }
+            }
+          }
+        ]
       },
       "HarnessSignIn": {
         "type": "object",
@@ -26289,6 +26364,75 @@
         ],
         "description": "Who gets something that no agent of this hub made."
       },
+      "Recent": {
+        "type": "object",
+        "description": "In whole hours: the one that is going on, and those before it.",
+        "required": [
+          "last_24_hours",
+          "last_7_days",
+          "last_30_days"
+        ],
+        "properties": {
+          "last_24_hours": {
+            "$ref": "#/components/schemas/RecentSum"
+          },
+          "last_30_days": {
+            "$ref": "#/components/schemas/RecentSum"
+          },
+          "last_7_days": {
+            "$ref": "#/components/schemas/RecentSum"
+          }
+        }
+      },
+      "RecentSum": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Sum"
+          },
+          {
+            "type": "object",
+            "required": [
+              "agents"
+            ],
+            "properties": {
+              "agents": {
+                "type": "integer",
+                "format": "int64",
+                "description": "How many agents used something. One that changed its harness or account counts for each of them, and once in\nthe sum of both.",
+                "minimum": 0
+              }
+            }
+          }
+        ]
+      },
+      "RecentUsage": {
+        "type": "object",
+        "description": "Only work that went through this hub. What the user did with the same account elsewhere isn't in here.",
+        "required": [
+          "all",
+          "harnesses",
+          "accounts"
+        ],
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AccountRecent"
+            },
+            "description": "Every account that was used in the last 30 days."
+          },
+          "all": {
+            "$ref": "#/components/schemas/Recent"
+          },
+          "harnesses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HarnessRecent"
+            },
+            "description": "Every harness that was used in the last 30 days, with all its accounts on all machines."
+          }
+        }
+      },
       "RelaySignIn": {
         "type": "object",
         "required": [
@@ -30418,6 +30562,50 @@
                 "type": "boolean",
                 "description": "Reviews and comments.",
                 "default": true
+              }
+            }
+          },
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "The number of the newest event that `data` includes.",
+            "minimum": 0
+          }
+        }
+      },
+      "Snapshot_RecentUsage": {
+        "type": "object",
+        "description": "Follow the events after `seq` to keep `data` up to date.",
+        "required": [
+          "seq",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "description": "Only work that went through this hub. What the user did with the same account elsewhere isn't in here.",
+            "required": [
+              "all",
+              "harnesses",
+              "accounts"
+            ],
+            "properties": {
+              "accounts": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AccountRecent"
+                },
+                "description": "Every account that was used in the last 30 days."
+              },
+              "all": {
+                "$ref": "#/components/schemas/Recent"
+              },
+              "harnesses": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/HarnessRecent"
+                },
+                "description": "Every harness that was used in the last 30 days, with all its accounts on all machines."
               }
             }
           },

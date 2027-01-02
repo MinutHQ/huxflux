@@ -12,6 +12,7 @@ What agents use: tokens, cost and the usage limits of accounts. Only what harnes
 | `of_agent`, `of_turns` | What an agent used, and each of its turns |
 | `of_project` | What a project used, with the part of its leader and each worker |
 | `period` | By day and by account, for the last days in the user's time zone |
+| `recent_usage` | Of the last 24 hours, 7 days and 30 days, by harness and by account, with the number of agents |
 | `usage_limits` | The limits of accounts, and whether one holds up an agent now |
 | `routes` | The same over HTTP |
 
@@ -42,5 +43,7 @@ Antigravity isn't checked, because its source isn't public. Whatever it reports 
 - **Sums are kept per hour,** so any time zone can have its own days, and no request reads every turn. In zones that are half an hour off, the hour around midnight counts for the day in which it began.
 - **A turn counts in the hour it began,** its tokens in the hour they were reported, and both for the project that the agent was in at that time.
 - **An account belongs to a harness on one machine.** What was used before there could be several counts for the first one. Two machines with the same account are shown apart. Knowing more would need the harness's login, which Huxflux never reads.
+- **Only work that went through this hub is counted.** What the user did with the same account elsewhere isn't known.
+- **The name of a plan isn't known.** Claude and Codex only tell it together with who is signed in, which Huxflux never reads.
 - **Limits are only what a harness sends by itself.** Huxflux doesn't ask for them. Once a limit has reset, how much of it is used is unknown until the harness says so again.
 - **Not counted:** what Claude uses to shorten a conversation, because it is only in a sum that can't be told apart from the rest. The naming of agents is in `naming` of each agent.

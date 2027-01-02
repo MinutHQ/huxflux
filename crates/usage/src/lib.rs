@@ -7,14 +7,16 @@ mod usage_limits_store;
 mod usage_model;
 mod usage_queries;
 mod usage_reactions;
+mod usage_recent;
 mod usage_store;
 
 pub use usage_events::UsageEvent;
 pub use usage_http::routes;
 pub use usage_limits::AccountLimits;
 pub use usage_model::{AgentSum, AgentUsage, Day, HarnessSum, Period, ProjectUsage, Sum, TurnUsage};
-pub use usage_queries::{of_agent, of_project, of_turns, period, usage_limits};
+pub use usage_queries::{of_agent, of_project, of_turns, period, recent_usage, usage_limits};
 pub use usage_reactions::UsageListener;
+pub use usage_recent::{AccountRecent, HarnessRecent, Recent, RecentSum, RecentUsage};
 
 pub const MIGRATIONS: &[huxflux_store::Migration] = &[
     huxflux_store::Migration {

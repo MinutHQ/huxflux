@@ -1,14 +1,14 @@
 {
   "data": {
     "account": "first",
-    "active_at_ms": 1772445064000,
+    "active_at_ms": 1773568264000,
     "activity": "idle",
     "archived_at_ms": null,
     "chosen_because": null,
     "connection": null,
     "doing": null,
     "harness": "scripted",
-    "id": "agt_000000000000000000000000000000a7",
+    "id": "agt_000000000000000000000000000000a9",
     "is_deleting": false,
     "leads": false,
     "line": "huxflux/clean-up-the-old-sync-code",
@@ -39,7 +39,7 @@
     },
     "usage_limit": null,
     "waiting_messages": 0,
-    "workspace": "wsp_000000000000000000000000000000a8"
+    "workspace": "wsp_000000000000000000000000000000aa"
   },
-  "seq": 1557
+  "seq": 1599
 }

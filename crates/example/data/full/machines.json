@@ -47,7 +47,7 @@
       "asleep": false,
       "connected": false,
       "harnesses": [],
-      "id": "mch_0000000000000000000000000000008d",
+      "id": "mch_0000000000000000000000000000008f",
       "last_seen_at_ms": null,
       "name": "Old laptop",
       "version": null
@@ -57,11 +57,11 @@
       "asleep": false,
       "connected": false,
       "harnesses": [],
-      "id": "mch_00000000000000000000000000000262",
+      "id": "mch_00000000000000000000000000000264",
       "last_seen_at_ms": null,
       "name": "Test machine",
       "version": null
     }
   ],
-  "seq": 1557
+  "seq": 1599
 }

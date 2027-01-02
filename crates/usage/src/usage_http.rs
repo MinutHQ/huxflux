@@ -8,6 +8,7 @@ use crate::{
     usage_limits::AccountLimits,
     usage_model::{AgentUsage, Period, ProjectUsage, TurnUsage},
     usage_queries,
+    usage_recent::RecentUsage,
 };
 
 const MOST_TURNS: u32 = 200;
@@ -16,6 +17,7 @@ const MOST_TURNS: u32 = 200;
 pub fn routes() -> OpenApiRouter<Web> {
     OpenApiRouter::new()
         .routes(routes!(get_period))
+        .routes(routes!(get_recent))
         .routes(routes!(get_limits))
         .routes(routes!(get_agent))
         .routes(routes!(get_turns))
@@ -45,7 +47,7 @@ struct Page {
 
 /// Get what all agents used, by day and by account.
 ///
-/// An account is what a harness is signed in to on a machine.
+/// An account is what a harness is signed in to on a machine. Only work that went through this hub is counted.
 #[utoipa::path(get, path = "/v1/usage", tag = "usage", params(Which),
     responses((status = 200, body = Snapshot<Period>)))]
 async fn get_period(
@@ -57,6 +59,16 @@ async fn get_period(
         usage_queries::period(connection, days.unwrap_or(30), time_zone.as_deref(), now)
     })
     .await
+}
+
+/// Get what all agents used in the last 24 hours, 7 days and 30 days, by harness and by account.
+///
+/// Only work that went through this hub is counted. Load it again after `agent.tokens_used` and `usage.cost_added`.
+#[utoipa::path(get, path = "/v1/usage/recent", tag = "usage",
+    responses((status = 200, body = Snapshot<RecentUsage>)))]
+async fn get_recent(State(web): State<Web>) -> Result<Json<Snapshot<RecentUsage>>, Failed> {
+    let now = web.store.clock.now();
+    web.read(move |connection| usage_queries::recent_usage(connection, now)).await
 }
 
 /// List the usage limits of accounts, as far as their harnesses say anything about them.

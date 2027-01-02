@@ -4,6 +4,7 @@
 
 mod accounts;
 mod costs;
+mod recent;
 mod support;
 mod tokens;
 mod upgrade;

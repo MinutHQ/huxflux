@@ -2,8 +2,8 @@
   "data": [
     {
       "agents": [
-        "agt_000000000000000000000000000001f3",
-        "agt_000000000000000000000000000001f5"
+        "agt_000000000000000000000000000001f5",
+        "agt_000000000000000000000000000001f7"
       ],
       "busy_workers": [],
       "choices": {
@@ -11,15 +11,15 @@
         "default": null,
         "note": null
       },
-      "created_at_ms": 1772447344000,
+      "created_at_ms": 1773570544000,
       "created_by": "user",
       "gates": [],
       "goal": "All buttons can be read aloud.",
-      "id": "prj_000000000000000000000000000001f2",
-      "leader": "agt_000000000000000000000000000001f3",
+      "id": "prj_000000000000000000000000000001f4",
+      "leader": "agt_000000000000000000000000000001f5",
       "lines": [
         {
-          "line": "huxflux/accessible-buttons-01f2",
+          "line": "huxflux/accessible-buttons-01f4",
           "machine": "mch_00000000000000000000000000000002",
           "repository": "rep_00000000000000000000000000000003"
         }
@@ -32,7 +32,7 @@
       "preset": null,
       "proposal": null,
       "proposed_at_ms": null,
-      "reached_at_ms": 1772447344000,
+      "reached_at_ms": 1773570544000,
       "state": "active",
       "tokens": 800000,
       "unread": true,
@@ -44,7 +44,7 @@
     },
     {
       "agents": [
-        "agt_000000000000000000000000000001ef"
+        "agt_000000000000000000000000000001f1"
       ],
       "busy_workers": [],
       "choices": {
@@ -52,12 +52,12 @@
         "default": null,
         "note": null
       },
-      "created_at_ms": 1772447224000,
+      "created_at_ms": 1773570424000,
       "created_by": "user",
       "gates": [],
       "goal": "Search answers within a tenth of a second.",
-      "id": "prj_000000000000000000000000000001ee",
-      "leader": "agt_000000000000000000000000000001ef",
+      "id": "prj_000000000000000000000000000001f0",
+      "leader": "agt_000000000000000000000000000001f1",
       "lines": [],
       "link": null,
       "merges": [],
@@ -79,7 +79,7 @@
     },
     {
       "agents": [
-        "agt_000000000000000000000000000001ea"
+        "agt_000000000000000000000000000001ec"
       ],
       "busy_workers": [],
       "choices": {
@@ -87,12 +87,12 @@
         "default": null,
         "note": null
       },
-      "created_at_ms": 1772447104000,
+      "created_at_ms": 1773570304000,
       "created_by": "user",
       "gates": [],
       "goal": "People can import photos from their camera.",
-      "id": "prj_000000000000000000000000000001e9",
-      "leader": "agt_000000000000000000000000000001ea",
+      "id": "prj_000000000000000000000000000001eb",
+      "leader": "agt_000000000000000000000000000001ec",
       "lines": [],
       "link": null,
       "merges": [],
@@ -114,7 +114,7 @@
     },
     {
       "agents": [
-        "agt_000000000000000000000000000001e3"
+        "agt_000000000000000000000000000001e5"
       ],
       "busy_workers": [],
       "choices": {
@@ -122,12 +122,12 @@
         "default": null,
         "note": null
       },
-      "created_at_ms": 1772446864000,
-      "created_by": "agt_000000000000000000000000000001e3",
+      "created_at_ms": 1773570064000,
+      "created_by": "agt_000000000000000000000000000001e5",
       "gates": [],
       "goal": "Hikes that show where flowers bloom.",
-      "id": "prj_000000000000000000000000000001e5",
-      "leader": "agt_000000000000000000000000000001e3",
+      "id": "prj_000000000000000000000000000001e7",
+      "leader": "agt_000000000000000000000000000001e5",
       "lines": [],
       "link": null,
       "merges": [],
@@ -142,7 +142,7 @@
         "uses": [],
         "workers": 4
       },
-      "proposed_at_ms": 1772446864000,
+      "proposed_at_ms": 1773570064000,
       "reached_at_ms": null,
       "state": "draft",
       "tokens": null,
@@ -155,31 +155,31 @@
     },
     {
       "agents": [
-        "agt_00000000000000000000000000000059",
-        "agt_00000000000000000000000000000067",
-        "agt_0000000000000000000000000000006e"
+        "agt_0000000000000000000000000000005b",
+        "agt_00000000000000000000000000000069",
+        "agt_00000000000000000000000000000070"
       ],
       "busy_workers": [
-        "agt_00000000000000000000000000000067",
-        "agt_0000000000000000000000000000006e"
+        "agt_00000000000000000000000000000069",
+        "agt_00000000000000000000000000000070"
       ],
       "choices": {
         "allowed": null,
         "default": null,
         "note": null
       },
-      "created_at_ms": 1772442780000,
+      "created_at_ms": 1773565980000,
       "created_by": "user",
       "gates": [],
       "goal": "People can use maps without a connection.",
-      "id": "prj_00000000000000000000000000000058",
-      "leader": "agt_00000000000000000000000000000059",
+      "id": "prj_0000000000000000000000000000005a",
+      "leader": "agt_0000000000000000000000000000005b",
       "lines": [],
       "link": null,
       "merges": [],
       "name": "Offline maps",
       "needs_attention": null,
-      "pinned_at_ms": 1772445064000,
+      "pinned_at_ms": 1773568264000,
       "preset": null,
       "proposal": null,
       "proposed_at_ms": null,
@@ -194,5 +194,5 @@
       "workers": 3
     }
   ],
-  "seq": 1557
+  "seq": 1599
 }

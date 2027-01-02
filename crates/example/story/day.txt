@@ -3,10 +3,19 @@
 
 save-lists empty
 
-# The morning: three chats that have ended.
 post /v1/naming {"by": "off"}
 repository lantern-app
 repository lantern-server
+
+# Two archived chats from earlier, so the last 24 hours, 7 days and 30 days have different sums.
+chat icon lantern-app A new icon | Draw a new icon for the app, with a lantern.
+minutes 14400
+post /v1/agents/{icon}/archive {}
+chat names lantern-app Names of mountains | Show the names of mountains on the map.
+minutes 4320
+post /v1/agents/{names}/archive {}
+
+# The morning: three chats that have ended.
 upload map.png
 chat dark lantern-app Dark mode | Add a dark mode to the settings page. Follow the system by default.
 minutes 4

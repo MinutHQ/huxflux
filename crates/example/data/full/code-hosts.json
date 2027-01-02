@@ -29,7 +29,7 @@
       },
       "pull": "pull request",
       "repositories": {},
-      "waits_until_ms": 1772448784000
+      "waits_until_ms": 1773571984000
     },
     {
       "capabilities": [
@@ -46,8 +46,8 @@
       },
       "pull": "pull request",
       "repositories": {},
-      "waits_until_ms": 1772450224000
+      "waits_until_ms": 1773573424000
     }
   ],
-  "seq": 1557
+  "seq": 1599
 }

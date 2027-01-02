@@ -14,8 +14,8 @@
     "sandboxes": [
       {
         "at_risk": null,
-        "ends_at_ms": 1772448304000,
-        "id": "sbx_00000000000000000000000000000261",
+        "ends_at_ms": 1773571504000,
+        "id": "sbx_00000000000000000000000000000263",
         "image": "lantern",
         "is_running": true,
         "is_saved": false,
@@ -23,7 +23,7 @@
         "kind": "example",
         "left_ms": null,
         "level": "limited",
-        "machine": "mch_00000000000000000000000000000262",
+        "machine": "mch_00000000000000000000000000000264",
         "minutes": 8,
         "name": "Test machine",
         "pause_minutes": null,
@@ -34,7 +34,7 @@
           "on_delete": null,
           "on_loss": null
         },
-        "since_ms": 1772447824000,
+        "since_ms": 1773571024000,
         "stage": "ending"
       }
     ],
@@ -54,5 +54,5 @@
       }
     ]
   },
-  "seq": 1557
+  "seq": 1599
 }

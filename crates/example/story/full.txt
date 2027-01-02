@@ -157,6 +157,8 @@ save-chat full/chats/secret {secret}
 save-chat full/chats/usage-limit {limit}
 save-project full/project {reached}
 save full/usage-limits /v1/usage/limits
+save full/usage-recent /v1/usage/recent
+save full/usage /v1/usage
 save full/code-hosts /v1/code-hosts
 save full/approvals /v1/approvals
 save full/secret-requests /v1/secret-requests

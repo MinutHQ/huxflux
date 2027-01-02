@@ -9,7 +9,8 @@ use rusqlite::Connection;
 use crate::{
     usage_limits::{AccountLimits, forget_past},
     usage_limits_store,
-    usage_model::{AgentSum, AgentUsage, Days, Period, ProjectUsage, Sum, TurnUsage},
+    usage_model::{AgentSum, AgentUsage, Days, HOUR_MS, Period, ProjectUsage, Sum, TurnUsage},
+    usage_recent::{self, RecentUsage},
     usage_store,
 };
 
@@ -43,6 +44,14 @@ pub fn of_project(connection: &Connection, project: ProjectId) -> Result<Project
 pub fn period(connection: &Connection, days: u16, zone: Option<&str>, now: Timestamp) -> Result<Period> {
     let days = Days::last(days, zone, now)?;
     Ok(days.sum(usage_store::since(connection, days.first_hour)?))
+}
+
+/// Of the last 24 hours, 7 days and 30 days.
+pub fn recent_usage(connection: &Connection, now: Timestamp) -> Result<RecentUsage> {
+    let hour = now.as_millisecond().div_euclid(HOUR_MS);
+    let parts = |hours: i64| usage_store::parts_since(connection, hour - hours + 1);
+    let [day, week, month] = usage_recent::SPANS;
+    Ok(usage_recent::recent([parts(day)?, parts(week)?, parts(month)?]))
 }
 
 /// Of every account that a harness has said something about, or that holds up an agent.
